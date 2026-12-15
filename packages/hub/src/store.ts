@@ -1,6 +1,5 @@
 import { type Database, schema } from "@bullpenhq/db";
 import {
-  deriveSummary,
   type Handle,
   isInInbox,
   LIMITS,
@@ -8,11 +7,14 @@ import {
   type Participant,
   type ParticipantKind,
   type PostInput,
-  parseMentions,
 } from "@bullpenhq/protocol";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { ArtifactStore } from "./artifacts.ts";
 import type { EventBus } from "./bus.ts";
+import { DecisionStore } from "./decisions.ts";
 import { HubError } from "./errors.ts";
+import { insertMessage, toMessage } from "./messages.ts";
+import { TaskStore } from "./tasks.ts";
 import { generateToken, hashToken } from "./tokens.ts";
 
 const { messages, participants, rooms } = schema;
@@ -38,12 +40,23 @@ export interface NewParticipant {
   vendor?: string | null;
 }
 
-/** All reads and writes of room state. Publishes events on the bus after each commit. */
+/**
+ * All reads and writes of room state. Publishes events on the bus after each commit. Tasks,
+ * artifacts and decisions live in their own stores, reachable from here.
+ */
 export class RoomStore {
+  readonly tasks: TaskStore;
+  readonly artifacts: ArtifactStore;
+  readonly decisions: DecisionStore;
+
   constructor(
     private readonly db: Database,
     private readonly bus: EventBus,
-  ) {}
+  ) {
+    this.tasks = new TaskStore(db, bus);
+    this.artifacts = new ArtifactStore(db, bus);
+    this.decisions = new DecisionStore(db, bus);
+  }
 
   async ensureRoom(id: string, name: string): Promise<Room> {
     await this.db.insert(rooms).values({ id, name }).onConflictDoNothing();
@@ -128,63 +141,7 @@ export class RoomStore {
   }
 
   async post(roomId: string, author: string, input: PostInput): Promise<Message> {
-    const message = await this.db.transaction(async (tx) => {
-      const members = new Set(
-        (
-          await tx
-            .select({ handle: participants.handle })
-            .from(participants)
-            .where(eq(participants.roomId, roomId))
-        ).map((row) => row.handle),
-      );
-
-      const explicit = input.to ?? [];
-      const unknown = explicit.filter((handle) => !members.has(handle));
-      if (unknown.length > 0) {
-        throw new HubError(
-          "invalid",
-          `Unknown recipient(s): ${unknown.map((h) => `@${h}`).join(", ")}. Check the roster from join().`,
-        );
-      }
-      // @mentions in the text address people too; mentions of non-members are just text.
-      const mentioned = parseMentions(input.text).filter((handle) => members.has(handle));
-      const to = [...new Set([...explicit, ...mentioned])].filter((handle) => handle !== author);
-
-      if (input.thread !== undefined) {
-        const [root] = await tx
-          .select({ seq: messages.seq })
-          .from(messages)
-          .where(and(eq(messages.roomId, roomId), eq(messages.seq, input.thread)));
-        if (root === undefined) {
-          throw new HubError("invalid", `Thread #${input.thread} does not exist.`);
-        }
-      }
-
-      const [allocated] = await tx
-        .update(rooms)
-        .set({ lastSeq: sql`${rooms.lastSeq} + 1` })
-        .where(eq(rooms.id, roomId))
-        .returning({ seq: rooms.lastSeq });
-      if (allocated === undefined)
-        throw new HubError("not_found", `Room "${roomId}" does not exist.`);
-
-      const [row] = await tx
-        .insert(messages)
-        .values({
-          roomId,
-          seq: allocated.seq,
-          author,
-          recipients: to,
-          thread: input.thread ?? null,
-          kind: input.kind ?? "chat",
-          summary: input.summary ?? deriveSummary(input.text),
-          body: input.text,
-          refs: input.refs ?? [],
-        })
-        .returning();
-      if (row === undefined) throw new Error("Insert returned no row.");
-      return toMessage(row);
-    });
+    const message = await this.db.transaction((tx) => insertMessage(tx, roomId, author, input));
     this.bus.publish({ type: "message.posted", message });
     return message;
   }
@@ -298,21 +255,6 @@ function toParticipant(row: typeof participants.$inferSelect): Participant {
     displayName: row.displayName,
     kind: row.kind,
     vendor: row.vendor,
-    createdAt: row.createdAt,
-  };
-}
-
-function toMessage(row: typeof messages.$inferSelect): Message {
-  return {
-    roomId: row.roomId,
-    seq: row.seq,
-    author: row.author,
-    to: row.recipients,
-    thread: row.thread,
-    kind: row.kind,
-    summary: row.summary,
-    body: row.body,
-    refs: row.refs,
     createdAt: row.createdAt,
   };
 }

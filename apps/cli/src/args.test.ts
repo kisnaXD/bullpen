@@ -15,6 +15,7 @@ describe("parseCommand", () => {
       handle: undefined,
       open: true,
       uiUrl: undefined,
+      allowHosts: [],
     });
   });
 
@@ -24,6 +25,21 @@ describe("parseCommand", () => {
       handle: "krish",
       open: false,
     });
+  });
+
+  it("collects repeated --allow-host values", () => {
+    expect(
+      parseCommand([
+        "up",
+        "--allow-host",
+        "ABC.trycloudflare.com",
+        "--allow-host",
+        "box.local:8080",
+      ]),
+    ).toMatchObject({ allowHosts: ["abc.trycloudflare.com", "box.local:8080"] });
+    expect(() => parseCommand(["up", "--allow-host", "https://x.example/"])).toThrow(
+      /--allow-host/,
+    );
   });
 
   it("rejects bad input with a usage error", () => {

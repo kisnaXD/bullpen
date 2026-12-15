@@ -1,10 +1,11 @@
-import type { Message, MessageKind, Participant } from "@bullpenhq/protocol";
+import { type Message, type MessageKind, type Participant, parseRef } from "@bullpenhq/protocol";
 import { CornerDownRight } from "lucide-react";
 import { memo } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
+import { useBullpen } from "../store.ts";
 import { Avatar } from "./Avatar.tsx";
 
 const KIND_STYLES: Partial<Record<MessageKind, string>> = {
@@ -13,6 +14,7 @@ const KIND_STYLES: Partial<Record<MessageKind, string>> = {
   question: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
   handoff: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
   decision: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
+  task: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
   system: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
 };
 
@@ -93,12 +95,7 @@ export const MessageItem = memo(function MessageItem({
         {message.refs.length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-1">
             {message.refs.map((ref) => (
-              <span
-                key={ref}
-                className="rounded border border-zinc-200 px-1.5 py-px font-mono text-[0.6875rem] text-zinc-500 dark:border-zinc-800"
-              >
-                {ref}
-              </span>
+              <RefChip key={ref} value={ref} />
             ))}
           </div>
         ) : null}
@@ -106,3 +103,25 @@ export const MessageItem = memo(function MessageItem({
     </article>
   );
 });
+
+const CHIP =
+  "rounded border border-zinc-200 px-1.5 py-px font-mono text-[0.6875rem] text-zinc-500 dark:border-zinc-800";
+
+/** A ref under a message. Tasks open the task board; artifacts open the viewer. */
+function RefChip({ value }: { value: string }) {
+  const showPanel = useBullpen((s) => s.showPanel);
+  const view = useBullpen((s) => s.view);
+  const ref = parseRef(value);
+  if (ref === null || ref.type === "message") return <span className={CHIP}>{value}</span>;
+  const open = () => (ref.type === "task" ? showPanel("tasks", ref.id) : view(ref.id));
+  return (
+    <button
+      type="button"
+      onClick={open}
+      className={cn(CHIP, "hover:border-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100")}
+      title={ref.type === "task" ? "Show on the task board" : "Open artifact"}
+    >
+      {value}
+    </button>
+  );
+}

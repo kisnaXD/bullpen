@@ -14,6 +14,8 @@ Options for "up"
   --memory            Keep everything in memory; nothing is written to disk
   --handle <name>     Your handle in the room (default "owner")
   --no-open           Do not open the browser
+  --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
+                      cloud agent such as ChatGPT can reach /mcp. Repeatable.
 `;
 
 export type Command =
@@ -28,7 +30,11 @@ export type Command =
       open: boolean;
       /** Development only: the UI is served by Vite at this URL instead of by the hub. */
       uiUrl: string | undefined;
+      allowHosts: string[];
     };
+
+const HOST_PATTERN =
+  /^(?=.{1,253}(?::|$))[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
 
 export class UsageError extends Error {}
 
@@ -45,6 +51,7 @@ export function parseCommand(argv: readonly string[]): Command {
       handle: { type: "string" },
       "no-open": { type: "boolean" },
       "ui-url": { type: "string" },
+      "allow-host": { type: "string", multiple: true },
     },
   });
 
@@ -70,6 +77,15 @@ export function parseCommand(argv: readonly string[]): Command {
     throw new UsageError("--memory and --data-dir cannot be combined.");
   }
 
+  const allowHosts = (values["allow-host"] ?? []).map((host) => host.trim().toLowerCase());
+  for (const host of allowHosts) {
+    if (!HOST_PATTERN.test(host)) {
+      throw new UsageError(
+        `--allow-host expects a hostname with an optional port, like abc.trycloudflare.com, got "${host}".`,
+      );
+    }
+  }
+
   return {
     kind: "up",
     port,
@@ -78,5 +94,6 @@ export function parseCommand(argv: readonly string[]): Command {
     handle: values.handle,
     open: !values["no-open"],
     uiUrl: values["ui-url"],
+    allowHosts,
   };
 }

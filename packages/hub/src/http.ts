@@ -1,4 +1,12 @@
-import { Handle, type HubEvent, PostInput } from "@bullpenhq/protocol";
+import {
+  ArtifactInput,
+  Handle,
+  type HubEvent,
+  LIMITS,
+  PostInput,
+  StateKey,
+  TaskInput,
+} from "@bullpenhq/protocol";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { type Context, Hono } from "hono";
@@ -42,6 +50,24 @@ const NewAgent = z.object({
 });
 
 const Charter = z.object({ charter: z.string().max(8_000) });
+
+const NewTask = TaskInput.pick({
+  title: true,
+  spec: true,
+  to: true,
+  deps: true,
+  paths: true,
+}).required({ title: true });
+
+const TaskAction = z.object({
+  op: z.enum(["claim", "update", "block", "release", "handoff", "done", "cancel"]),
+  note: z.string().trim().min(1).max(LIMITS.bodyMaxChars).optional(),
+  to: Handle.optional(),
+});
+
+const StateValue = z.object({ value: z.string().trim().min(1).max(LIMITS.stateValueMaxChars) });
+
+const TaskId = z.coerce.number().int().positive();
 
 export function createApp(options: AppOptions): Hono<Env> {
   const { store, bus, presence, roomId, version } = options;
@@ -110,15 +136,21 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.get("/api/room", async (c) => {
-    const [room, participants] = await Promise.all([
+    const [room, participants, tasks, decisions, artifacts] = await Promise.all([
       store.getRoom(roomId),
       store.listParticipants(roomId),
+      store.tasks.list(roomId, { all: true, limit: 200 }),
+      store.decisions.list(roomId),
+      store.artifacts.list(roomId),
     ]);
     return c.json({
       room,
       me: c.get("identity").participant,
       participants,
       presence: presence.snapshot(),
+      tasks,
+      decisions,
+      artifacts,
       version,
     });
   });
@@ -155,6 +187,74 @@ export function createApp(options: AppOptions): Hono<Env> {
     const handle = Handle.parse(c.req.param("handle"));
     const token = await store.rotateToken(roomId, handle);
     return c.json({ token });
+  });
+
+  app.get("/api/tasks", async (c) => {
+    const all = c.req.query("all") === "1";
+    return c.json({ tasks: await store.tasks.list(roomId, { all, limit: all ? 200 : undefined }) });
+  });
+
+  app.post("/api/tasks", async (c) => {
+    const input = NewTask.parse(await c.req.json());
+    const me = c.get("identity").participant.handle;
+    return c.json(await store.tasks.create(roomId, me, input), 201);
+  });
+
+  app.post("/api/tasks/:id", async (c) => {
+    const id = TaskId.parse(c.req.param("id"));
+    const { op, note, to } = TaskAction.parse(await c.req.json());
+    const me = c.get("identity").participant.handle;
+    const required = (value: string | undefined, what: string): string => {
+      if (value === undefined) throw new HubError("invalid", `${op} needs ${what}.`);
+      return value;
+    };
+    const tasks = store.tasks;
+    switch (op) {
+      case "claim":
+        return c.json(await tasks.claim(roomId, me, id));
+      case "update":
+        return c.json(await tasks.update(roomId, me, id, required(note, "a note")));
+      case "block":
+        return c.json(await tasks.block(roomId, me, id, required(note, "a note")));
+      case "release":
+        return c.json(await tasks.release(roomId, me, id, note));
+      case "handoff":
+        return c.json(await tasks.handoff(roomId, me, id, required(to, "`to`"), note));
+      case "done":
+        return c.json(await tasks.done(roomId, me, id, required(note, "a result")));
+      case "cancel":
+        return c.json(await tasks.cancel(roomId, me, id, note));
+    }
+  });
+
+  app.get("/api/artifacts", async (c) => c.json({ artifacts: await store.artifacts.list(roomId) }));
+
+  app.post("/api/artifacts", async (c) => {
+    const input = ArtifactInput.parse(await c.req.json());
+    const me = c.get("identity").participant.handle;
+    return c.json({ artifact: await store.artifacts.put(roomId, me, input) }, 201);
+  });
+
+  app.get("/api/artifacts/:id", async (c) => {
+    const artifact = await store.artifacts.get(roomId, c.req.param("id"));
+    if (artifact === null) throw new HubError("not_found", "No such artifact.");
+    return c.json({ artifact });
+  });
+
+  app.get("/api/state", async (c) => c.json({ decisions: await store.decisions.list(roomId) }));
+
+  app.put("/api/state/:key", async (c) => {
+    const key = StateKey.parse(c.req.param("key"));
+    const { value } = StateValue.parse(await c.req.json());
+    const me = c.get("identity").participant.handle;
+    const { entry } = await store.decisions.set(roomId, me, key, value);
+    return c.json({ entry });
+  });
+
+  app.delete("/api/state/:key", async (c) => {
+    const key = StateKey.parse(c.req.param("key"));
+    await store.decisions.unset(roomId, c.get("identity").participant.handle, key);
+    return c.body(null, 204);
   });
 
   // Live events. Message events carry their `seq` as the SSE id, so a reconnecting client
@@ -228,5 +328,14 @@ export function createApp(options: AppOptions): Hono<Env> {
 }
 
 function roomOf(event: HubEvent): string {
-  return event.type === "message.posted" ? event.message.roomId : event.roomId;
+  switch (event.type) {
+    case "message.posted":
+      return event.message.roomId;
+    case "task.changed":
+      return event.task.roomId;
+    case "artifact.created":
+      return event.artifact.roomId;
+    default:
+      return event.roomId;
+  }
 }

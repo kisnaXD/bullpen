@@ -7,7 +7,7 @@ import { type RunningHub, startHub } from "./hub.ts";
 let hub: RunningHub;
 
 beforeAll(async () => {
-  hub = await startHub({ version: "0.0.0-test", port: 0 });
+  hub = await startHub({ version: "0.0.0-test", port: 0, allowHosts: ["Tunnel.Example"] });
 });
 
 afterAll(async () => {
@@ -51,26 +51,33 @@ function textOf(result: Awaited<ReturnType<Client["callTool"]>>): string {
   return content.map((part) => part.text ?? "").join("");
 }
 
+/** fetch() refuses to override Host, so this uses node:http directly. */
+function statusWithHost(host: string): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: hub.port,
+        path: "/api/room",
+        headers: { host, authorization: `Bearer ${hub.ownerToken}` },
+      },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
+
 describe("HTTP security", () => {
   it("rejects requests with a foreign Host header (DNS rebinding)", async () => {
-    // fetch() refuses to override Host, so use node:http directly.
-    const status = await new Promise<number | undefined>((resolve, reject) => {
-      const request = httpRequest(
-        {
-          host: "127.0.0.1",
-          port: hub.port,
-          path: "/api/room",
-          headers: { host: "evil.example", authorization: `Bearer ${hub.ownerToken}` },
-        },
-        (response) => {
-          response.resume();
-          resolve(response.statusCode);
-        },
-      );
-      request.on("error", reject);
-      request.end();
-    });
-    expect(status).toBe(403);
+    expect(await statusWithHost("evil.example")).toBe(403);
+  });
+
+  it("accepts hosts allowed explicitly, e.g. a tunnel", async () => {
+    expect(await statusWithHost("tunnel.example")).toBe(200);
   });
 
   it("requires a token", async () => {
@@ -90,7 +97,15 @@ describe("MCP gateway", () => {
     const client = await connectAgent(token);
 
     const tools = await client.listTools();
-    expect(tools.tools.map((tool) => tool.name).sort()).toEqual(["get", "inbox", "join", "post"]);
+    expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "artifact",
+      "get",
+      "inbox",
+      "join",
+      "post",
+      "state",
+      "task",
+    ]);
 
     expect(textOf(await client.callTool({ name: "join", arguments: {} }))).toContain(
       "You are @claude",
@@ -129,6 +144,54 @@ describe("MCP gateway", () => {
     await client.close();
   });
 
+  it("coordinates two agents through tasks, artifacts and decisions", async () => {
+    const lead = await connectAgent(await addAgent("lead"));
+    const worker = await connectAgent(await addAgent("worker"));
+    const call = async (client: typeof lead, name: string, args: Record<string, unknown>) =>
+      textOf(await client.callTool({ name, arguments: args }));
+
+    expect(await call(lead, "state", { op: "set", key: "api.auth", value: "JWT" })).toMatch(
+      /^api\.auth set · posted #\d+$/,
+    );
+    const art = await call(lead, "artifact", { name: "plan.md", content: "# Plan\n1. tokens\n" });
+    const artId = /^art:([0-9a-f]{12}) plan\.md \(2 lines, 17 B\)$/.exec(art)?.[1];
+    expect(artId).toBeDefined();
+
+    const created = await call(lead, "task", {
+      op: "create",
+      title: "Implement token refresh",
+      to: "worker",
+      paths: ["packages/hub/src/auth"],
+      refs: [`art:${artId}`],
+    });
+    expect(created).toMatch(
+      /^task:(\d+) open→worker: Implement token refresh \(paths packages\/hub\/src\/auth\) \^\d+ · posted #\d+$/,
+    );
+    const taskId = Number(/^task:(\d+)/.exec(created)?.[1]);
+
+    const briefing = await call(worker, "join", {});
+    expect(briefing).toContain("api.auth = JWT");
+    expect(briefing).toContain(`task:${taskId} open→worker`);
+    expect(await call(worker, "inbox", {})).toContain(
+      `task: new: Implement token refresh (task:${taskId}`,
+    );
+    expect(await call(worker, "get", { id: `art:${artId?.slice(0, 6)}` })).toContain("1. tokens");
+
+    expect(await call(worker, "task", { op: "claim", id: taskId })).toContain("claimed@worker");
+    const done = await worker.callTool({ name: "task", arguments: { op: "done", id: taskId } });
+    expect(done.isError).toBe(true);
+    expect(textOf(done)).toContain("done needs a note");
+    await call(worker, "task", { op: "done", id: taskId, note: "Refresh shipped" });
+
+    const leadInbox = await call(lead, "inbox", {});
+    expect(leadInbox).toContain("result: Refresh shipped");
+    expect(await call(lead, "get", { id: `task:${taskId}` })).toContain(
+      "--- result\nRefresh shipped",
+    );
+    expect(await call(lead, "task", { op: "list" })).toBe("∅ no tasks");
+    await Promise.all([lead.close(), worker.close()]);
+  });
+
   it("wakes a long-polling agent when a message for it arrives", async () => {
     const client = await connectAgent(await addAgent("grok"));
     await client.callTool({ name: "inbox", arguments: {} }); // drain anything older
@@ -142,6 +205,62 @@ describe("MCP gateway", () => {
     expect(textOf(await pending)).toContain("owner→grok: @grok ping");
     expect(Date.now() - started).toBeLessThan(10_000);
     await client.close();
+  });
+});
+
+describe("owner API", () => {
+  it("creates and acts on tasks, decisions and artifacts", async () => {
+    await addAgent("helper");
+    const created = await api("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify({ title: "Write the README", to: "helper" }),
+    });
+    expect(created.status).toBe(201);
+    const { task } = (await created.json()) as { task: { id: number } };
+
+    const handed = await api(`/api/tasks/${task.id}`, {
+      method: "POST",
+      body: JSON.stringify({ op: "done" }),
+    });
+    expect(handed.status).toBe(400);
+    expect(await handed.json()).toEqual({ error: "done needs a result." });
+
+    const cancelled = await api(`/api/tasks/${task.id}`, {
+      method: "POST",
+      body: JSON.stringify({ op: "cancel", note: "not needed" }),
+    });
+    expect(((await cancelled.json()) as { task: { status: string } }).task.status).toBe(
+      "cancelled",
+    );
+
+    expect(
+      (
+        await api("/api/state/release.date", {
+          method: "PUT",
+          body: JSON.stringify({ value: "Friday" }),
+        })
+      ).status,
+    ).toBe(200);
+    const put = await api("/api/artifacts", {
+      method: "POST",
+      body: JSON.stringify({ name: "notes.txt", content: "hello" }),
+    });
+    const { artifact } = (await put.json()) as { artifact: { id: string } };
+
+    const room = (await (await api("/api/room")).json()) as {
+      tasks: { id: number }[];
+      decisions: { key: string }[];
+      artifacts: { id: string }[];
+    };
+    expect(room.tasks.map((t) => t.id)).toContain(task.id);
+    expect(room.decisions.map((d) => d.key)).toContain("release.date");
+    expect(room.artifacts.map((a) => a.id)).toContain(artifact.id);
+
+    const fetched = await api(`/api/artifacts/${artifact.id}`);
+    expect(((await fetched.json()) as { artifact: { content: string } }).artifact.content).toBe(
+      "hello",
+    );
+    expect((await api("/api/state/release.date", { method: "DELETE" })).status).toBe(204);
   });
 });
 

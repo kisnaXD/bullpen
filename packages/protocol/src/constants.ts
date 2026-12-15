@@ -11,6 +11,21 @@ export const LIMITS = {
   inboxPageSize: 50,
   /** Upper bound for long-polling `inbox(wait_s)`. Many MCP clients time out tool calls near 60 s. */
   inboxMaxWaitSeconds: 50,
+  taskTitleMaxChars: 120,
+  taskSpecMaxChars: 16_000,
+  taskDepsMax: 16,
+  taskPathsMax: 32,
+  taskListMax: 50,
+  /** A claim lapses after this long without activity from its owner; the task is then claimable again. */
+  taskLeaseMinutes: 30,
+  artifactNameMaxChars: 120,
+  /** Artifacts hold text (diffs, logs, specs), measured in UTF-8 bytes. */
+  artifactMaxBytes: 200_000,
+  stateKeyMaxChars: 64,
+  stateValueMaxChars: 2_000,
+  /** How many decisions `join` includes, and how long each value may be there. */
+  stateInJoinMax: 20,
+  stateInJoinValueChars: 120,
 } as const;
 
 /**
@@ -21,3 +36,14 @@ export const HANDLE_PATTERN = /^[a-z](?:[a-z0-9]|-(?=[a-z0-9])){1,31}$/;
 
 export const HANDLE_RULES =
   "Handles are 2–32 chars: lowercase letters, digits and single hyphens, starting with a letter.";
+
+/** Decision keys: lowercase, digits and `.` `_` `/` `-`, starting with a letter or digit. */
+export const STATE_KEY_PATTERN = /^[a-z0-9][a-z0-9._/-]{0,63}$/;
+
+export const STATE_KEY_RULES =
+  "Keys are up to 64 chars: lowercase letters, digits and . _ / -, starting with a letter or digit.";
+
+export const TASK_STATUSES = ["open", "claimed", "blocked", "done", "cancelled"] as const;
+
+/** Statuses that still hold work: a task in one of these can own paths and block dependents. */
+export const ACTIVE_TASK_STATUSES = ["open", "claimed", "blocked"] as const;

@@ -8,6 +8,8 @@ export const rooms = pgTable("rooms", {
   charter: text("charter").notNull().default(""),
   /** Last allocated message `seq`. Incremented atomically to number messages per room. */
   lastSeq: integer("last_seq").notNull().default(0),
+  /** Last allocated task id, allocated the same way as `last_seq`. */
+  lastTaskId: integer("last_task_id").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
 });
 
@@ -43,7 +45,7 @@ export const messages = pgTable(
     recipients: text("recipients").array().notNull().default(sql`'{}'::text[]`),
     thread: integer("thread"),
     kind: text("kind", {
-      enum: ["chat", "plan", "result", "question", "handoff", "decision", "system"],
+      enum: ["chat", "plan", "result", "question", "handoff", "decision", "task", "system"],
     }).notNull(),
     summary: text("summary").notNull(),
     body: text("body").notNull(),
@@ -56,4 +58,77 @@ export const messages = pgTable(
     primaryKey({ columns: [table.roomId, table.seq] }),
     index("messages_thread_idx").on(table.roomId, table.thread),
   ],
+);
+
+export const tasks = pgTable(
+  "tasks",
+  {
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    id: integer("id").notNull(),
+    title: text("title").notNull(),
+    spec: text("spec").notNull().default(""),
+    status: text("status", {
+      enum: ["open", "claimed", "blocked", "done", "cancelled"],
+    }).notNull(),
+    assignee: text("assignee"),
+    owner: text("owner"),
+    createdBy: text("created_by").notNull(),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true, mode: "string" }),
+    deps: integer("deps").array().notNull().default(sql`'{}'::integer[]`),
+    /** Normalized repository paths. Overlap checks run in the store, at claim time. */
+    paths: text("paths").array().notNull().default(sql`'{}'::text[]`),
+    result: text("result"),
+    refs: text("refs").array().notNull().default(sql`'{}'::text[]`),
+    /** `seq` of the message that announced the task. */
+    thread: integer("thread").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roomId, table.id] }),
+    index("tasks_status_idx").on(table.roomId, table.status),
+  ],
+);
+
+/** Content-addressed text blobs. Agents pass `art:<id>` around instead of pasting content. */
+export const artifacts = pgTable(
+  "artifacts",
+  {
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    content: text("content").notNull(),
+    bytes: integer("bytes").notNull(),
+    lines: integer("lines").notNull(),
+    author: text("author").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.roomId, table.id] })],
+);
+
+/** The decisions board: one current value per key. */
+export const roomState = pgTable(
+  "room_state",
+  {
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    updatedBy: text("updated_by").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.roomId, table.key] })],
 );

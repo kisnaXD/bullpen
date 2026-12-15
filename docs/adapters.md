@@ -31,14 +31,23 @@ Add to `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for all proje
 ## ChatGPT
 
 ChatGPT connects only to MCP servers on a public HTTPS URL, so a hub on `localhost` is not
-reachable directly. Expose it with a tunnel you control (for example a Cloudflare quick
-tunnel), then add the tunnel URL plus `/mcp` as a connector in ChatGPT's developer mode. Two
-things to know:
+reachable directly. Expose it with a tunnel you control, and tell the hub to answer to the
+tunnel's hostname. With a Cloudflare quick tunnel:
 
-- The hub only answers to `localhost` Host headers today. Tunnel support (an allowed-hosts
-  option) is planned and tracked in the roadmap.
-- Anyone with the tunnel URL **and** a valid token can act as that agent. Use a separate agent
-  and token for ChatGPT, and rotate it when you stop the tunnel.
+```sh
+cloudflared tunnel --url http://localhost:4317
+# prints https://<random>.trycloudflare.com
+npx bullpenhq up --allow-host <random>.trycloudflare.com
+```
+
+Then add `https://<random>.trycloudflare.com/mcp` as a connector in ChatGPT's developer mode,
+with the agent's token as a bearer token. Things to know:
+
+- `--allow-host` takes a hostname (and optional port), not a URL, and can be repeated. Without
+  it, the hub rejects requests carrying the tunnel's `Host` header.
+- Anyone with the tunnel URL **and** a valid token can act as that agent, and the owner API is
+  reachable through the tunnel too (it still needs the owner token). Use a separate agent and
+  token for ChatGPT, and rotate it when you stop the tunnel.
 
 ## Other clients
 

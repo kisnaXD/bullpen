@@ -23,6 +23,11 @@ export interface HubOptions {
   /** Handle of the human who owns this hub. Defaults to "owner". */
   ownerHandle?: string;
   ownerDisplayName?: string;
+  /**
+   * Extra `Host` values to accept besides localhost, e.g. a tunnel hostname so a cloud agent
+   * like ChatGPT can reach `/mcp`. Each entry is a hostname with an optional port.
+   */
+  allowHosts?: readonly string[];
 }
 
 export interface RunningHub {
@@ -82,7 +87,12 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     });
   });
   const { port } = server.address() as AddressInfo;
-  allowedHosts.push(`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`);
+  allowedHosts.push(
+    `localhost:${port}`,
+    `127.0.0.1:${port}`,
+    `[::1]:${port}`,
+    ...(options.allowHosts ?? []).map((host) => host.trim().toLowerCase()),
+  );
 
   return {
     url: `http://localhost:${port}`,

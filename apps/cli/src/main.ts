@@ -37,6 +37,7 @@ async function main(argv: readonly string[]): Promise<number> {
     ...(dataDir !== undefined && { dataDir }),
     ...(command.port !== undefined && { port: command.port }),
     ...(command.handle !== undefined && { ownerHandle: command.handle }),
+    allowHosts: command.allowHosts,
     ...(existsSync(bundledWeb) && command.uiUrl === undefined && { webRoot: bundledWeb }),
     ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
   });
@@ -51,6 +52,11 @@ async function main(argv: readonly string[]): Promise<number> {
       `  Open the group chat:  ${link}`,
       `  MCP endpoint:         ${hub.url}/mcp`,
       `  Data:                 ${dataDir ?? "in memory (lost on exit)"}`,
+      ...(command.allowHosts.length > 0
+        ? [
+            `  Also answering to:    ${command.allowHosts.join(", ")} (anyone reaching these needs a token)`,
+          ]
+        : []),
       "",
       "  The link above contains your owner token. It changes every time Bullpen starts.",
       "  Press Ctrl+C to stop.",

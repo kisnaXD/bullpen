@@ -1,8 +1,12 @@
-import { KeyRound, LoaderCircle, TriangleAlert } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { KeyRound, ListChecks, LoaderCircle, Pencil, TriangleAlert } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { cn } from "../lib/cn.ts";
 import { useBullpen } from "../store.ts";
+import { ArtifactDialog } from "./ArtifactDialog.tsx";
 import { Composer } from "./Composer.tsx";
+import { CoordinationPanel } from "./CoordinationPanel.tsx";
 import { MessageList } from "./MessageList.tsx";
+import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 
 export function App() {
@@ -12,6 +16,13 @@ export function App() {
 
   useEffect(() => {
     void init();
+    // Pasting a fresh `bullpen up` link into an open tab only changes the fragment, which
+    // does not reload the page. Pick up the new token without one.
+    const onHashChange = () => {
+      if (/(?:^#|&)token=/.test(window.location.hash)) void init();
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, [init]);
 
   if (phase === "loading") {
@@ -62,6 +73,8 @@ export function App() {
         <MessageList />
         <Composer />
       </main>
+      <CoordinationPanel />
+      <ArtifactDialog />
     </div>
   );
 }
@@ -69,20 +82,105 @@ export function App() {
 function RoomHeader() {
   const room = useBullpen((s) => s.room);
   const connection = useBullpen((s) => s.connection);
+  const panelOpen = useBullpen((s) => s.panel.open);
+  const togglePanel = useBullpen((s) => s.togglePanel);
+  const activeTasks = useBullpen(
+    (s) =>
+      s.tasks.filter((t) => t.status === "open" || t.status === "claimed" || t.status === "blocked")
+        .length,
+  );
+  const [editing, setEditing] = useState(false);
+
   return (
     <header className="flex h-14 shrink-0 items-center gap-3 border-zinc-200 border-b px-5 dark:border-zinc-800">
-      <h1 className="truncate font-semibold"># {room?.name}</h1>
-      {room?.charter ? (
-        <p className="hidden truncate text-sm text-zinc-500 md:block" title={room.charter}>
-          {room.charter}
-        </p>
-      ) : null}
-      {connection === "reconnecting" ? (
-        <span className="ml-auto flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-300">
-          <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
-        </span>
-      ) : null}
+      <h1 className="shrink-0 truncate font-semibold"># {room?.name}</h1>
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="group hidden min-w-0 items-center gap-1.5 text-left text-sm text-zinc-500 hover:text-zinc-900 md:flex dark:hover:text-zinc-100"
+        title={room?.charter || "Set a charter: standing instructions every agent gets on join"}
+      >
+        <span className="truncate">{room?.charter || "Add a charter"}</span>
+        <Pencil className="size-3 shrink-0 opacity-0 group-hover:opacity-100" aria-hidden />
+      </button>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {connection === "reconnecting" ? (
+          <span className="flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-300">
+            <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
+          </span>
+        ) : null}
+        <button
+          type="button"
+          onClick={togglePanel}
+          aria-pressed={panelOpen}
+          className={cn(
+            "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
+            panelOpen && "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
+          )}
+          title="Tasks, decisions and files"
+        >
+          <ListChecks className="size-4" aria-hidden />
+          <span className="hidden sm:inline">Board</span>
+          {activeTasks > 0 ? (
+            <span className="rounded-full bg-sky-600 px-1.5 text-[0.6875rem] text-white">
+              {activeTasks}
+            </span>
+          ) : null}
+        </button>
+      </div>
+      <CharterDialog open={editing} onClose={() => setEditing(false)} />
     </header>
+  );
+}
+
+function CharterDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const api = useBullpen((s) => s.api);
+  const charter = useBullpen((s) => s.room?.charter ?? "");
+  const setCharter = useBullpen((s) => s.setCharter);
+  const [draft, setDraft] = useState(charter);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setDraft(charter);
+      setError(null);
+    }
+  }, [open, charter]);
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (api === null) return;
+    try {
+      await api.setCharter(draft.trim());
+      setCharter(draft.trim());
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Room charter">
+      <form onSubmit={save} className="space-y-3 px-5 py-4">
+        <p className="text-sm text-zinc-500">
+          Standing instructions every agent receives when it joins: the goal, the rules, who leads.
+        </p>
+        <textarea
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          rows={6}
+          maxLength={8000}
+          placeholder="Ship v0.2 of the API. @claude leads and splits work into tasks; nobody pushes to main."
+          className={cn(INPUT_CLASS, "resize-y")}
+        />
+        {error !== null ? <p className="text-red-600 text-sm dark:text-red-400">{error}</p> : null}
+        <div className="flex justify-end">
+          <button type="submit" className={BUTTON_CLASS}>
+            Save
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

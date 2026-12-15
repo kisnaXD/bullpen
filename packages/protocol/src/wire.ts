@@ -1,4 +1,5 @@
-import type { Message, Participant } from "./schemas.ts";
+import { LIMITS } from "./constants.ts";
+import type { ArtifactMeta, Message, Participant, StateEntry, Task } from "./schemas.ts";
 
 /**
  * The compact, line-oriented format agents read. Every token here is paid for by every
@@ -43,6 +44,71 @@ export function formatRoster(participants: readonly Participant[]): string {
       return `@${p.handle} (${p.displayName}, ${label})`;
     })
     .join(" · ");
+}
+
+/**
+ * One line per task:
+ *
+ *   task:3 claimed@cursor: Fix flaky auth tests (deps 1,2; paths apps/web) ^14
+ *
+ * Status, then who: `→x` the assignee of an open task, `@x` the owner of a claimed, blocked or
+ * done task. `^n` is the task's thread, where its history lives.
+ */
+export function formatTaskLine(task: Task): string {
+  const who =
+    task.owner !== null ? `@${task.owner}` : task.assignee !== null ? `→${task.assignee}` : "";
+  const extras: string[] = [];
+  if (task.deps.length > 0) extras.push(`deps ${task.deps.join(",")}`);
+  if (task.paths.length > 0) extras.push(`paths ${task.paths.map((p) => p || ".").join(",")}`);
+  const suffix = extras.length > 0 ? ` (${extras.join("; ")})` : "";
+  return `task:${task.id} ${task.status}${who}: ${task.title}${suffix} ^${task.thread}`;
+}
+
+/** Full rendering for `get(task:N)`: the line, lease, spec and result. */
+export function formatTaskFull(task: Task, now: Date = new Date()): string {
+  const lines = [formatTaskLine(task)];
+  lines.push(`by ${task.createdBy}${task.refs.length > 0 ? ` · refs ${task.refs.join(" ")}` : ""}`);
+  if (task.leaseExpiresAt !== null) {
+    const minutes = Math.round((Date.parse(task.leaseExpiresAt) - now.getTime()) / 60_000);
+    lines.push(minutes > 0 ? `lease ${minutes}m left` : "lease expired, claimable");
+  }
+  if (task.spec) lines.push("---", task.spec);
+  if (task.result !== null) lines.push("--- result", task.result);
+  return lines.join("\n");
+}
+
+export function formatTaskList(tasks: readonly Task[]): string {
+  if (tasks.length === 0) return "∅ no tasks";
+  return tasks.map(formatTaskLine).join("\n");
+}
+
+/** `art:9f3a1c2b04de auth-plan.md (42 lines, 1.8 KB)` */
+export function formatArtifactLine(artifact: ArtifactMeta): string {
+  return `art:${artifact.id} ${artifact.name} (${artifact.lines} lines, ${formatBytes(artifact.bytes)})`;
+}
+
+/**
+ * Decisions as `key = value` lines. `maxValueChars` truncates long values, which `join` uses
+ * to keep the briefing short; `get` returns the full value.
+ */
+export function formatState(
+  entries: readonly StateEntry[],
+  maxValueChars: number = LIMITS.stateValueMaxChars,
+): string {
+  if (entries.length === 0) return "∅ no decisions yet";
+  return entries
+    .map((entry) => {
+      const value = entry.value.replace(/\s+/g, " ");
+      const shown = value.length > maxValueChars ? `${value.slice(0, maxValueChars - 1)}…` : value;
+      return `${entry.key} = ${shown}`;
+    })
+    .join("\n");
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function hasMoreThanSummary(message: Message): boolean {

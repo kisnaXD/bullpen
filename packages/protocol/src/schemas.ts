@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { HANDLE_PATTERN, HANDLE_RULES, LIMITS } from "./constants.ts";
+import {
+  HANDLE_PATTERN,
+  HANDLE_RULES,
+  LIMITS,
+  STATE_KEY_PATTERN,
+  STATE_KEY_RULES,
+  TASK_STATUSES,
+} from "./constants.ts";
 
 export const Handle = z.string().regex(HANDLE_PATTERN, { message: HANDLE_RULES });
 export type Handle = z.infer<typeof Handle>;
@@ -9,7 +16,8 @@ export type ParticipantKind = z.infer<typeof ParticipantKind>;
 
 /**
  * What a message is for. Agents use the kind to decide how much attention it needs;
- * the UI uses it for styling. `system` is reserved for the hub itself.
+ * the UI uses it for styling. `task` and `system` are written by the hub: `task` for task
+ * lifecycle events (created, claimed, blocked…), `system` for everything else.
  */
 export const MessageKind = z.enum([
   "chat",
@@ -18,12 +26,13 @@ export const MessageKind = z.enum([
   "question",
   "handoff",
   "decision",
+  "task",
   "system",
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 
-/** Kinds a participant may post. `system` is hub-only. */
-export const PostableKind = MessageKind.exclude(["system"]);
+/** Kinds a participant may post. `task` and `system` are hub-only. */
+export const PostableKind = MessageKind.exclude(["task", "system"]);
 export type PostableKind = z.infer<typeof PostableKind>;
 
 export const Participant = z.object({
@@ -68,7 +77,137 @@ export type PostInput = z.infer<typeof PostInput>;
 export const PresenceStatus = z.enum(["offline", "idle", "waiting", "working"]);
 export type PresenceStatus = z.infer<typeof PresenceStatus>;
 
-/** Events streamed from the hub to UIs over WebSocket. */
+export const TaskStatus = z.enum(TASK_STATUSES);
+export type TaskStatus = z.infer<typeof TaskStatus>;
+
+/**
+ * A unit of work with an owner. Tasks give agents a way to divide work without stepping on
+ * each other: a claim takes a lease, declared `paths` cannot be claimed twice, and `deps` must
+ * be done first. Every change is also posted in the task's thread, so it reaches the creator.
+ */
+export const Task = z.object({
+  roomId: z.string(),
+  /** Per-room id, starting at 1. Written `task:N` in refs. */
+  id: z.number().int().positive(),
+  title: z.string(),
+  spec: z.string(),
+  status: TaskStatus,
+  /** Who the creator asked to do it, or null for anyone. */
+  assignee: Handle.nullable(),
+  /** Who holds the claim right now. Null while open. */
+  owner: Handle.nullable(),
+  createdBy: Handle,
+  /** When the current claim lapses. Null unless claimed or blocked. */
+  leaseExpiresAt: z.string().nullable(),
+  deps: z.array(z.number().int().positive()),
+  /** Normalized repository paths this task will touch. `""` is the whole repository. */
+  paths: z.array(z.string()),
+  /** The outcome, set when done or cancelled. */
+  result: z.string().nullable(),
+  refs: z.array(z.string()),
+  /** `seq` of the message that announced the task; every lifecycle event replies to it. */
+  thread: z.number().int().positive(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type Task = z.infer<typeof Task>;
+
+export const TaskOp = z.enum([
+  "create",
+  "claim",
+  "update",
+  "block",
+  "release",
+  "handoff",
+  "done",
+  "list",
+]);
+export type TaskOp = z.infer<typeof TaskOp>;
+
+const TaskPath = z.string().max(300);
+
+/**
+ * Input of the MCP `task` tool. Kept flat (one object, `op` selects the action) because flat
+ * schemas cost fewer tokens in tool listings and every MCP client renders them.
+ */
+export const TaskInput = z.object({
+  op: TaskOp.describe(
+    "create: new task (title, optional spec/to/deps/paths). claim: take it. update: progress note. " +
+      "block: stuck (note why). release: give it back. handoff: pass to another (to). " +
+      "done: finish (note = result). list: open/claimed/blocked tasks.",
+  ),
+  id: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe("Task id, required except for create and list."),
+  title: z.string().trim().min(1).max(LIMITS.taskTitleMaxChars).optional(),
+  spec: z.string().trim().max(LIMITS.taskSpecMaxChars).optional(),
+  to: Handle.optional().describe("create: who should do it. handoff: who takes over."),
+  deps: z.array(z.number().int().positive()).max(LIMITS.taskDepsMax).optional(),
+  paths: z
+    .array(TaskPath)
+    .max(LIMITS.taskPathsMax)
+    .optional()
+    .describe("Repo paths the task will change. Claims on overlapping paths are refused."),
+  note: z.string().trim().max(LIMITS.bodyMaxChars).optional(),
+  refs: z.array(z.string().min(1).max(200)).max(LIMITS.refsMax).optional(),
+  all: z.boolean().optional().describe("list: include done and cancelled tasks."),
+});
+export type TaskInput = z.infer<typeof TaskInput>;
+
+/** Artifact metadata. Content is fetched separately so lists stay small. */
+export const ArtifactMeta = z.object({
+  roomId: z.string(),
+  /** First 12 hex chars of the SHA-256 of the content. Written `art:<id>` in refs. */
+  id: z.string(),
+  name: z.string(),
+  bytes: z.number().int().nonnegative(),
+  lines: z.number().int().nonnegative(),
+  author: Handle,
+  createdAt: z.string(),
+});
+export type ArtifactMeta = z.infer<typeof ArtifactMeta>;
+
+export const Artifact = ArtifactMeta.extend({ content: z.string() });
+export type Artifact = z.infer<typeof Artifact>;
+
+export const ArtifactInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(LIMITS.artifactNameMaxChars)
+    .describe("Short label, e.g. a file name: auth-plan.md, failing-tests.log"),
+  content: z
+    .string()
+    .min(1)
+    .describe("Text content. Share the returned art:id instead of pasting."),
+});
+export type ArtifactInput = z.infer<typeof ArtifactInput>;
+
+export const StateKey = z.string().regex(STATE_KEY_PATTERN, { message: STATE_KEY_RULES });
+
+/** One entry on the decisions board: the room's shared, current truth. */
+export const StateEntry = z.object({
+  key: StateKey,
+  value: z.string(),
+  updatedBy: Handle,
+  updatedAt: z.string(),
+});
+export type StateEntry = z.infer<typeof StateEntry>;
+
+export const StateInput = z.object({
+  op: z
+    .enum(["get", "set", "unset", "list"])
+    .describe("get/unset: one key. set: key + value. list: every key with a short value."),
+  key: StateKey.optional(),
+  value: z.string().trim().min(1).max(LIMITS.stateValueMaxChars).optional(),
+});
+export type StateInput = z.infer<typeof StateInput>;
+
+/** Events streamed from the hub to UIs over server-sent events. */
 export const HubEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message.posted"), message: Message }),
   z.object({ type: z.literal("participant.joined"), roomId: z.string(), participant: Participant }),
@@ -77,6 +216,15 @@ export const HubEvent = z.discriminatedUnion("type", [
     roomId: z.string(),
     handle: Handle,
     status: PresenceStatus,
+  }),
+  z.object({ type: z.literal("task.changed"), task: Task }),
+  z.object({ type: z.literal("artifact.created"), artifact: ArtifactMeta }),
+  z.object({
+    type: z.literal("state.changed"),
+    roomId: z.string(),
+    key: StateKey,
+    /** The new entry, or null when the key was removed. */
+    entry: StateEntry.nullable(),
   }),
 ]);
 export type HubEvent = z.infer<typeof HubEvent>;

@@ -1,9 +1,13 @@
 import type {
+  Artifact,
+  ArtifactMeta,
   HubEvent,
   Message,
   Participant,
   PostInput,
   PresenceStatus,
+  StateEntry,
+  Task,
 } from "@bullpenhq/protocol";
 
 const TOKEN_KEY = "bullpen.token";
@@ -38,8 +42,24 @@ export interface RoomSnapshot {
   me: Participant;
   participants: Participant[];
   presence: Record<string, PresenceStatus>;
+  tasks: Task[];
+  decisions: StateEntry[];
+  artifacts: ArtifactMeta[];
   version: string;
 }
+
+export interface NewTask {
+  title: string;
+  spec?: string;
+  to?: string;
+  deps?: number[];
+  paths?: string[];
+}
+
+export type TaskAction =
+  | { op: "claim" | "release" | "cancel"; note?: string }
+  | { op: "update" | "block" | "done"; note: string }
+  | { op: "handoff"; to: string; note?: string };
 
 export function createApi(token: string) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -79,6 +99,26 @@ export function createApi(token: string) {
       }).then((r) => r.token),
     setCharter: (charter: string) =>
       request<void>("/api/room/charter", { method: "PUT", body: JSON.stringify({ charter }) }),
+    createTask: (input: NewTask) =>
+      request<{ task: Task }>("/api/tasks", { method: "POST", body: JSON.stringify(input) }).then(
+        (r) => r.task,
+      ),
+    taskAction: (id: number, action: TaskAction) =>
+      request<{ task: Task }>(`/api/tasks/${id}`, {
+        method: "POST",
+        body: JSON.stringify(action),
+      }).then((r) => r.task),
+    artifact: (id: string) =>
+      request<{ artifact: Artifact }>(`/api/artifacts/${encodeURIComponent(id)}`).then(
+        (r) => r.artifact,
+      ),
+    setDecision: (key: string, value: string) =>
+      request<{ entry: StateEntry }>(`/api/state/${encodeURIComponent(key)}`, {
+        method: "PUT",
+        body: JSON.stringify({ value }),
+      }).then((r) => r.entry),
+    unsetDecision: (key: string) =>
+      request<void>(`/api/state/${encodeURIComponent(key)}`, { method: "DELETE" }),
     events: (options: EventStreamOptions) => streamEvents(token, options),
   };
 }

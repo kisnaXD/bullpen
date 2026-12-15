@@ -1,4 +1,12 @@
-import type { HubEvent, Message, Participant, PresenceStatus } from "@bullpenhq/protocol";
+import type {
+  ArtifactMeta,
+  HubEvent,
+  Message,
+  Participant,
+  PresenceStatus,
+  StateEntry,
+  Task,
+} from "@bullpenhq/protocol";
 import { create } from "zustand";
 import {
   type Api,
@@ -11,6 +19,8 @@ import {
 
 type Phase = "loading" | "unauthorized" | "error" | "ready";
 
+export type PanelTab = "tasks" | "decisions" | "files";
+
 interface State {
   phase: Phase;
   error: string | null;
@@ -22,8 +32,19 @@ interface State {
   participants: Participant[];
   presence: Record<string, PresenceStatus>;
   messages: Message[];
+  tasks: Task[];
+  decisions: StateEntry[];
+  artifacts: ArtifactMeta[];
+  /** Right-hand coordination panel. */
+  panel: { open: boolean; tab: PanelTab; focusTask: number | null };
+  /** Artifact shown in the viewer dialog, by id. */
+  viewing: string | null;
   init: () => Promise<void>;
   apply: (event: HubEvent) => void;
+  setCharter: (charter: string) => void;
+  showPanel: (tab: PanelTab, focusTask?: number | null) => void;
+  togglePanel: () => void;
+  view: (artifactId: string | null) => void;
 }
 
 let stopEvents: (() => void) | null = null;
@@ -39,6 +60,15 @@ export const useBullpen = create<State>()((set, get) => ({
   participants: [],
   presence: {},
   messages: [],
+  tasks: [],
+  decisions: [],
+  artifacts: [],
+  panel: {
+    open: typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
+    tab: "tasks",
+    focusTask: null,
+  },
+  viewing: null,
 
   init: async () => {
     const token = captureToken();
@@ -57,6 +87,9 @@ export const useBullpen = create<State>()((set, get) => ({
         version: snapshot.version,
         participants: snapshot.participants,
         presence: snapshot.presence,
+        tasks: snapshot.tasks,
+        decisions: snapshot.decisions,
+        artifacts: snapshot.artifacts,
         messages,
       });
     } catch (error) {
@@ -96,9 +129,43 @@ export const useBullpen = create<State>()((set, get) => ({
       case "presence.changed":
         set((state) => ({ presence: { ...state.presence, [event.handle]: event.status } }));
         return;
+      case "task.changed":
+        set((state) => ({ tasks: upsertTask(state.tasks, event.task) }));
+        return;
+      case "artifact.created":
+        set((state) =>
+          state.artifacts.some((a) => a.id === event.artifact.id)
+            ? state
+            : { artifacts: [event.artifact, ...state.artifacts] },
+        );
+        return;
+      case "state.changed":
+        set((state) => {
+          const rest = state.decisions.filter((d) => d.key !== event.key);
+          const decisions = event.entry === null ? rest : [...rest, event.entry];
+          return { decisions: decisions.sort((a, b) => a.key.localeCompare(b.key)) };
+        });
+        return;
     }
   },
+
+  setCharter: (charter) =>
+    set((state) => (state.room === null ? state : { room: { ...state.room, charter } })),
+
+  showPanel: (tab, focusTask = null) => set({ panel: { open: true, tab, focusTask } }),
+
+  togglePanel: () => set((state) => ({ panel: { ...state.panel, open: !state.panel.open } })),
+
+  view: (viewing) => set({ viewing }),
 }));
+
+function upsertTask(tasks: Task[], task: Task): Task[] {
+  const index = tasks.findIndex((t) => t.id === task.id);
+  if (index === -1) return [...tasks, task].sort((a, b) => a.id - b.id);
+  const next = tasks.slice();
+  next[index] = task;
+  return next;
+}
 
 /** Inserts keeping `seq` order and ignoring duplicates (replays can overlap live events). */
 function insertMessage(messages: Message[], message: Message): Message[] {

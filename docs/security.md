@@ -25,6 +25,8 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
 - The hub binds to `127.0.0.1` only.
 - Requests whose `Host` header isn't the hub's own `localhost` address are rejected. This
   stops DNS-rebinding attacks, where a malicious web page tries to talk to local servers.
+  `--allow-host` adds hostnames you choose (a tunnel, for example); everything reaching the hub
+  through them still needs a token.
 - Authentication uses the `Authorization` header, never cookies, so cross-site requests from
   other pages carry no credentials.
 - The owner token travels in the URL fragment (`#token=`), which browsers never send to

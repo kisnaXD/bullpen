@@ -27,6 +27,15 @@ describe("deriveSummary", () => {
     expect(deriveSummary("\n\n## Plan for auth\n- step one")).toBe("Plan for auth");
   });
 
+  it("drops bold markers but keeps snake_case and lone asterisks", () => {
+    expect(deriveSummary("draft the **auth plan** for __v0.2__")).toBe(
+      "draft the auth plan for v0.2",
+    );
+    expect(deriveSummary("rename user_id to owner_id, 2 * 3")).toBe(
+      "rename user_id to owner_id, 2 * 3",
+    );
+  });
+
   it("collapses whitespace", () => {
     expect(deriveSummary("tests   pass\t on CI")).toBe("tests pass on CI");
   });

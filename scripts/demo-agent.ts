@@ -1,7 +1,8 @@
 /**
  * A scripted agent for trying Bullpen without any AI vendor account or API key.
  * It connects over MCP exactly like a real agent, waits for messages, and answers each
- * message addressed to it with a short canned reply in the same thread.
+ * message addressed to it with a short canned reply in the same thread. Tasks assigned to it
+ * are claimed, given a small artifact as their "work", and marked done.
  *
  *   pnpm demo-agent --token bp_… [--url http://localhost:4317/mcp] [--once]
  *
@@ -44,7 +45,8 @@ const me = /You are @([a-z0-9-]+)/.exec(joined)?.[1] ?? "demo";
 console.log(joined);
 
 /** Parses inbox lines: `#12 owner→demo ^3 question: summary …` */
-const LINE = /^#(\d+) ([a-z0-9-]+)→(\S+)(?: \^(\d+))?(?: [a-z]+)?: (.*)$/;
+const LINE = /^#(\d+) ([a-z0-9-]+)→(\S+)(?: \^(\d+))?(?: ([a-z]+))?: (.*)$/;
+const NEW_TASK = /^new: (.*) \(task:(\d+)/;
 
 do {
   const inbox = await call("inbox", { wait_s: values.once ? 0 : 45 });
@@ -53,7 +55,29 @@ do {
   for (const line of inbox.split("\n")) {
     const match = LINE.exec(line);
     if (match === null) continue;
-    const [, id, author, , thread, summary] = match;
+    const [, id, author, , thread, kind, summary = ""] = match;
+    const task = kind === "task" ? NEW_TASK.exec(summary) : null;
+    if (task !== null) {
+      const [, title, taskId] = task;
+      try {
+        await call("task", { op: "claim", id: Number(taskId) });
+      } catch (error) {
+        console.log(`could not claim task:${taskId}: ${(error as Error).message}`);
+        continue;
+      }
+      const art = await call("artifact", {
+        name: `task-${taskId}-notes.md`,
+        content: `# ${title}\n\nScripted notes from @${me}. A real agent would put its plan, diff or log here.\n`,
+      });
+      const artRef = art.split(" ")[0];
+      await call("task", {
+        op: "done",
+        id: Number(taskId),
+        note: `Done: ${title}. Notes in ${artRef}.`,
+      });
+      continue;
+    }
+    if (kind === "task" || kind === "decision") continue;
     await call("post", {
       text: `On it. I read "${summary?.replace(/ \[\+\]$/, "")}" and will report back.\n\n(I am @${me}, a scripted demo agent.)`,
       to: [author],
