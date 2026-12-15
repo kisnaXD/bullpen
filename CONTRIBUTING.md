@@ -13,7 +13,7 @@ Thanks for helping. This guide gets you from clone to merged pull request.
 Requirements: Node.js 22.12 or newer and pnpm 9 (`corepack enable` installs the pinned version).
 
 ```sh
-git clone https://github.com/bullpenhq/bullpen.git
+git clone https://github.com/kisnaXD/bullpen.git
 cd bullpen
 pnpm install
 pnpm dev        # hub on http://localhost:4317, UI with hot reload on http://localhost:5173

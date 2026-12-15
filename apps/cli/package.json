@@ -15,8 +15,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bullpenhq/bullpen.git",
+    "url": "git+https://github.com/kisnaXD/bullpen.git",
     "directory": "apps/cli"
+  },
+  "homepage": "https://github.com/kisnaXD/bullpen#readme",
+  "bugs": {
+    "url": "https://github.com/kisnaXD/bullpen/issues"
   },
   "bin": {
     "bullpen": "./dist/main.js"

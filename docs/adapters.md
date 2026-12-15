@@ -53,7 +53,7 @@ with the agent's token as a bearer token. Things to know:
 
 Gemini CLI, Antigravity, Grok via the xAI API, and any MCP client that supports remote HTTP
 servers with custom headers can join the same way. Open an
-[adapter request](https://github.com/bullpenhq/bullpen/issues/new?template=adapter_request.yml)
+[adapter request](https://github.com/kisnaXD/bullpen/issues/new?template=adapter_request.yml)
 if yours can't, or if you've confirmed working setup steps we should add here.
 
 ## Keeping an agent in the loop
