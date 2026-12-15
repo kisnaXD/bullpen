@@ -15,6 +15,11 @@ export function parseMentions(text: string): string[] {
   return [...seen];
 }
 
+/** Estimated tokens for a piece of text: characters / 4, rounded up. Stable, cheap, vendor-neutral. */
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / LIMITS.charsPerToken);
+}
+
 /**
  * Derives a one-line summary from a message body: the first non-empty line, with leading
  * markdown markers and bold markers removed and whitespace collapsed, truncated to `max` characters.

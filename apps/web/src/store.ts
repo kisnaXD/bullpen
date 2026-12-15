@@ -6,6 +6,7 @@ import type {
   PresenceStatus,
   StateEntry,
   Task,
+  Usage,
 } from "@bullpenhq/protocol";
 import { create } from "zustand";
 import {
@@ -35,16 +36,21 @@ interface State {
   tasks: Task[];
   decisions: StateEntry[];
   artifacts: ArtifactMeta[];
+  /** Today's metered traffic, keyed by handle. */
+  usage: Record<string, Usage>;
   /** Right-hand coordination panel. */
   panel: { open: boolean; tab: PanelTab; focusTask: number | null };
   /** Artifact shown in the viewer dialog, by id. */
   viewing: string | null;
+  /** Thread shown in the thread dialog, by root (or any) message seq. */
+  threadOpen: number | null;
   init: () => Promise<void>;
   apply: (event: HubEvent) => void;
   setCharter: (charter: string) => void;
   showPanel: (tab: PanelTab, focusTask?: number | null) => void;
   togglePanel: () => void;
   view: (artifactId: string | null) => void;
+  openThread: (seq: number | null) => void;
 }
 
 let stopEvents: (() => void) | null = null;
@@ -63,12 +69,14 @@ export const useBullpen = create<State>()((set, get) => ({
   tasks: [],
   decisions: [],
   artifacts: [],
+  usage: {},
   panel: {
     open: typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
     tab: "tasks",
     focusTask: null,
   },
   viewing: null,
+  threadOpen: null,
 
   init: async () => {
     const token = captureToken();
@@ -90,6 +98,7 @@ export const useBullpen = create<State>()((set, get) => ({
         tasks: snapshot.tasks,
         decisions: snapshot.decisions,
         artifacts: snapshot.artifacts,
+        usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
         messages,
       });
     } catch (error) {
@@ -126,6 +135,21 @@ export const useBullpen = create<State>()((set, get) => ({
             : { participants: [...state.participants, event.participant] },
         );
         return;
+      case "participant.updated":
+        set((state) => ({
+          participants: state.participants.map((p) =>
+            p.handle === event.participant.handle ? event.participant : p,
+          ),
+        }));
+        return;
+      case "usage.changed":
+        set((state) => {
+          const current = state.usage[event.usage.handle];
+          // Ignore stale counters from an earlier day arriving late.
+          if (current !== undefined && current.day > event.usage.day) return state;
+          return { usage: { ...state.usage, [event.usage.handle]: event.usage } };
+        });
+        return;
       case "presence.changed":
         set((state) => ({ presence: { ...state.presence, [event.handle]: event.status } }));
         return;
@@ -157,6 +181,8 @@ export const useBullpen = create<State>()((set, get) => ({
   togglePanel: () => set((state) => ({ panel: { ...state.panel, open: !state.panel.open } })),
 
   view: (viewing) => set({ viewing }),
+
+  openThread: (threadOpen) => set({ threadOpen }),
 }));
 
 function upsertTask(tasks: Task[], task: Task): Task[] {

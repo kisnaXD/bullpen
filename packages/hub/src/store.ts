@@ -1,12 +1,14 @@
 import { type Database, schema } from "@bullpenhq/db";
 import {
   type Handle,
+  HUB_AUTHOR,
   isInInbox,
   LIMITS,
   type Message,
   type Participant,
   type ParticipantKind,
   type PostInput,
+  type ThreadView,
 } from "@bullpenhq/protocol";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { ArtifactStore } from "./artifacts.ts";
@@ -16,6 +18,7 @@ import { HubError } from "./errors.ts";
 import { insertMessage, toMessage } from "./messages.ts";
 import { TaskStore } from "./tasks.ts";
 import { generateToken, hashToken } from "./tokens.ts";
+import { UsageStore } from "./usage.ts";
 
 const { messages, participants, rooms } = schema;
 
@@ -48,6 +51,7 @@ export class RoomStore {
   readonly tasks: TaskStore;
   readonly artifacts: ArtifactStore;
   readonly decisions: DecisionStore;
+  readonly usage: UsageStore;
 
   constructor(
     private readonly db: Database,
@@ -56,6 +60,7 @@ export class RoomStore {
     this.tasks = new TaskStore(db, bus);
     this.artifacts = new ArtifactStore(db, bus);
     this.decisions = new DecisionStore(db, bus);
+    this.usage = new UsageStore(db, bus);
   }
 
   async ensureRoom(id: string, name: string): Promise<Room> {
@@ -98,6 +103,9 @@ export class RoomStore {
     roomId: string,
     input: NewParticipant,
   ): Promise<{ participant: Participant; token: string }> {
+    if (input.handle === HUB_AUTHOR) {
+      throw new HubError("invalid", `@${HUB_AUTHOR} is reserved for the hub.`);
+    }
     const token = generateToken();
     const rows = await this.db
       .insert(participants)
@@ -144,6 +152,62 @@ export class RoomStore {
     const message = await this.db.transaction((tx) => insertMessage(tx, roomId, author, input));
     this.bus.publish({ type: "message.posted", message });
     return message;
+  }
+
+  /** Sets or clears an agent's daily budget (estimated tokens). */
+  async setBudget(
+    roomId: string,
+    handle: string,
+    budgetTokens: number | null,
+  ): Promise<Participant> {
+    const existing = await this.getParticipant(roomId, handle);
+    if (existing === null) throw new HubError("not_found", `No participant @${handle}.`);
+    if (existing.kind !== "agent") throw new HubError("invalid", "Budgets apply to agents only.");
+    const [row] = await this.db
+      .update(participants)
+      .set({ budgetTokens })
+      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
+      .returning();
+    if (row === undefined) throw new HubError("not_found", `No participant @${handle}.`);
+    const participant = toParticipant(row);
+    this.bus.publish({ type: "participant.updated", roomId, participant });
+    return participant;
+  }
+
+  /**
+   * A thread, compacted: its root, the latest `summary` posted in it, and the messages after
+   * that summary (the most recent `LIMITS.threadTailMax`). Any message id resolves to its thread.
+   */
+  async getThread(roomId: string, seq: number): Promise<ThreadView | null> {
+    const first = await this.getMessage(roomId, seq);
+    if (first === null) return null;
+    const root = first.thread === null ? first : await this.getMessage(roomId, first.thread);
+    if (root === null) return null;
+
+    const inThread = and(eq(messages.roomId, roomId), eq(messages.thread, root.seq));
+    const [summaryRow] = await this.db
+      .select()
+      .from(messages)
+      .where(and(inThread, eq(messages.kind, "summary")))
+      .orderBy(desc(messages.seq))
+      .limit(1);
+    const summary = summaryRow === undefined ? null : toMessage(summaryRow);
+    const after = and(inThread, gt(messages.seq, summary?.seq ?? root.seq));
+    const [counted] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(messages)
+      .where(after);
+    const tail = (
+      await this.db
+        .select()
+        .from(messages)
+        .where(after)
+        .orderBy(desc(messages.seq))
+        .limit(LIMITS.threadTailMax)
+    )
+      .map(toMessage)
+      .reverse();
+    return { root, summary, tail, skipped: (counted?.count ?? 0) - tail.length };
   }
 
   async getMessage(roomId: string, seq: number): Promise<Message | null> {
@@ -255,6 +319,7 @@ function toParticipant(row: typeof participants.$inferSelect): Participant {
     displayName: row.displayName,
     kind: row.kind,
     vendor: row.vendor,
+    budgetTokens: row.budgetTokens,
     createdAt: row.createdAt,
   };
 }

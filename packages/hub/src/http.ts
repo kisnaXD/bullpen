@@ -69,6 +69,10 @@ const StateValue = z.object({ value: z.string().trim().min(1).max(LIMITS.stateVa
 
 const TaskId = z.coerce.number().int().positive();
 
+const Budget = z.object({
+  budgetTokens: z.number().int().positive().max(LIMITS.budgetMaxTokens).nullable(),
+});
+
 export function createApp(options: AppOptions): Hono<Env> {
   const { store, bus, presence, roomId, version } = options;
   const app = new Hono<Env>();
@@ -136,12 +140,13 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.get("/api/room", async (c) => {
-    const [room, participants, tasks, decisions, artifacts] = await Promise.all([
+    const [room, participants, tasks, decisions, artifacts, usage] = await Promise.all([
       store.getRoom(roomId),
       store.listParticipants(roomId),
       store.tasks.list(roomId, { all: true, limit: 200 }),
       store.decisions.list(roomId),
       store.artifacts.list(roomId),
+      store.usage.listDay(roomId),
     ]);
     return c.json({
       room,
@@ -151,6 +156,7 @@ export function createApp(options: AppOptions): Hono<Env> {
       tasks,
       decisions,
       artifacts,
+      usage,
       version,
     });
   });
@@ -187,6 +193,27 @@ export function createApp(options: AppOptions): Hono<Env> {
     const handle = Handle.parse(c.req.param("handle"));
     const token = await store.rotateToken(roomId, handle);
     return c.json({ token });
+  });
+
+  app.put("/api/participants/:handle/budget", async (c) => {
+    const handle = Handle.parse(c.req.param("handle"));
+    const { budgetTokens } = Budget.parse(await c.req.json());
+    return c.json({ participant: await store.setBudget(roomId, handle, budgetTokens) });
+  });
+
+  app.get("/api/usage", async (c) => {
+    const day = z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .parse(c.req.query("day"));
+    return c.json({ usage: await store.usage.listDay(roomId, day) });
+  });
+
+  app.get("/api/threads/:seq", async (c) => {
+    const thread = await store.getThread(roomId, TaskId.parse(c.req.param("seq")));
+    if (thread === null) throw new HubError("not_found", "No such message.");
+    return c.json({ thread });
   });
 
   app.get("/api/tasks", async (c) => {

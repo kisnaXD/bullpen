@@ -1,5 +1,5 @@
 import { LIMITS } from "./constants.ts";
-import type { ArtifactMeta, Message, Participant, StateEntry, Task } from "./schemas.ts";
+import type { ArtifactMeta, Message, Participant, StateEntry, Task, Usage } from "./schemas.ts";
 
 /**
  * The compact, line-oriented format agents read. Every token here is paid for by every
@@ -12,7 +12,8 @@ import type { ArtifactMeta, Message, Participant, StateEntry, Task } from "./sch
  */
 export const WIRE_LEGEND =
   "Format: #id author→to ^thread kind: summary (refs) [+]. to=all means room-wide. " +
-  "^n = reply in thread n. kind omitted for chat. [+] = longer body, call get(id).";
+  "^n = reply in thread n; get(^n) shows the thread compacted. kind omitted for chat. " +
+  "[+] = longer body, call get(id).";
 
 export function formatMessageLine(message: Message): string {
   const to = message.to.length > 0 ? message.to.join(",") : "all";
@@ -21,6 +22,56 @@ export function formatMessageLine(message: Message): string {
   const refs = message.refs.length > 0 ? ` (${message.refs.join(" ")})` : "";
   const more = hasMoreThanSummary(message) ? " [+]" : "";
   return `#${message.seq} ${message.author}→${to}${thread}${kind}: ${message.summary}${refs}${more}`;
+}
+
+export interface ThreadView {
+  root: Message;
+  /** The latest `summary` message in the thread, if any. */
+  summary: Message | null;
+  /** Messages after the summary (or after the root), oldest first, at most `threadTailMax`. */
+  tail: Message[];
+  /** Messages after the summary that are not in `tail`. */
+  skipped: number;
+}
+
+/**
+ * A thread, compacted: the root line, the latest summary in full, then only what came after
+ * it. Agents read this instead of replaying a long thread.
+ */
+export function formatThread(view: ThreadView): string {
+  const lines = [formatMessageLine(view.root)];
+  if (view.summary !== null) {
+    lines.push(`summary #${view.summary.seq} by ${view.summary.author}:`, view.summary.body);
+  }
+  if (view.skipped > 0) lines.push(`… ${view.skipped} earlier, get(#id) to read one`);
+  lines.push(...view.tail.map(formatMessageLine));
+  const since = view.skipped + view.tail.length;
+  if (since >= LIMITS.threadSummaryNudgeAt) {
+    lines.push(
+      `${since} messages since the last summary. If you were part of this thread, post kind:summary in ^${view.root.seq} to compact it.`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/** `12.3k/50k est. tokens today (40 calls)`, or without the cap when there is none. */
+export function formatUsage(
+  usage: Pick<Usage, "calls" | "tokensIn" | "tokensOut">,
+  budget: number | null,
+): string {
+  const used = usage.tokensIn + usage.tokensOut;
+  const cap = budget === null ? "" : `/${formatCount(budget)}`;
+  return `${formatCount(used)}${cap} est. tokens today (${usage.calls} calls)`;
+}
+
+export function formatCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${trimZero((n / 1000).toFixed(n < 10_000 ? 1 : 0))}k`;
+  return `${trimZero((n / 1_000_000).toFixed(1))}M`;
+}
+
+function trimZero(fixed: string): string {
+  return fixed.endsWith(".0") ? fixed.slice(0, -2) : fixed;
 }
 
 /** Full rendering for `get`: header line, then the body when it adds anything. */

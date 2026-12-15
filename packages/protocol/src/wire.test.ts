@@ -3,6 +3,7 @@ import type { Message, StateEntry, Task } from "./schemas.ts";
 import {
   formatArtifactLine,
   formatBytes,
+  formatCount,
   formatInbox,
   formatMessageFull,
   formatMessageLine,
@@ -10,6 +11,8 @@ import {
   formatTaskFull,
   formatTaskLine,
   formatTaskList,
+  formatThread,
+  formatUsage,
 } from "./wire.ts";
 
 const base: Message = {
@@ -161,5 +164,71 @@ describe("formatState", () => {
 
   it("handles an empty board", () => {
     expect(formatState([])).toBe("∅ no decisions yet");
+  });
+});
+
+describe("formatThread", () => {
+  const root: Message = {
+    ...base,
+    seq: 10,
+    thread: null,
+    to: ["cursor"],
+    kind: "chat",
+    summary: "plan auth",
+    body: "plan auth",
+    refs: [],
+  };
+  const reply = (seq: number): Message => ({
+    ...root,
+    seq,
+    thread: 10,
+    author: "cursor",
+    to: [],
+    summary: `step ${seq}`,
+    body: `step ${seq}`,
+  });
+
+  it("shows the root, the latest summary in full and what came after it", () => {
+    const summary: Message = {
+      ...reply(20),
+      kind: "summary",
+      summary: "Agreed on JWT",
+      body: "Agreed on JWT\n- refresh rotates",
+    };
+    const text = formatThread({ root, summary, tail: [reply(21)], skipped: 3 });
+    expect(text.split("\n")).toEqual([
+      "#10 claude→cursor: plan auth",
+      "summary #20 by cursor:",
+      "Agreed on JWT",
+      "- refresh rotates",
+      "… 3 earlier, get(#id) to read one",
+      "#21 cursor→all ^10: step 21",
+    ]);
+  });
+
+  it("asks for a summary once a thread grows long", () => {
+    const tail = Array.from({ length: 20 }, (_, i) => reply(11 + i));
+    expect(formatThread({ root, summary: null, tail, skipped: 0 })).toContain(
+      "20 messages since the last summary",
+    );
+  });
+});
+
+describe("formatUsage", () => {
+  it("shows usage against the budget", () => {
+    expect(formatUsage({ calls: 40, tokensIn: 2300, tokensOut: 10_000 }, 50_000)).toBe(
+      "12k/50k est. tokens today (40 calls)",
+    );
+    expect(formatUsage({ calls: 1, tokensIn: 3, tokensOut: 4 }, null)).toBe(
+      "7 est. tokens today (1 calls)",
+    );
+  });
+
+  it("formats counts compactly", () => {
+    expect(formatCount(999)).toBe("999");
+    expect(formatCount(1234)).toBe("1.2k");
+    expect(formatCount(2_500_000)).toBe("2.5M");
+    expect(formatCount(1000)).toBe("1k");
+    expect(formatCount(50_000)).toBe("50k");
   });
 });

@@ -144,6 +144,77 @@ describe("MCP gateway", () => {
     await client.close();
   });
 
+  it("meters agents and pauses them at their daily budget", async () => {
+    const client = await connectAgent(await addAgent("gemini"));
+    expect(textOf(await client.callTool({ name: "join", arguments: {} }))).not.toContain("Budget:");
+
+    const usageOf = async () => {
+      const response = await api("/api/usage");
+      const { usage } = (await response.json()) as {
+        usage: { handle: string; calls: number; tokensIn: number; tokensOut: number }[];
+      };
+      return usage.find((u) => u.handle === "gemini");
+    };
+    expect(await usageOf()).toMatchObject({ calls: 1 });
+
+    const rejected = await api("/api/participants/gemini/budget", {
+      method: "PUT",
+      body: JSON.stringify({ budgetTokens: 0 }),
+    });
+    expect(rejected.status).toBe(400);
+    const set = await api("/api/participants/gemini/budget", {
+      method: "PUT",
+      body: JSON.stringify({ budgetTokens: 1 }),
+    });
+    expect(set.status).toBe(200);
+    expect(await set.json()).toMatchObject({ participant: { handle: "gemini", budgetTokens: 1 } });
+
+    const refused = await client.callTool({ name: "post", arguments: { text: "one more" } });
+    expect(refused.isError).toBe(true);
+    expect(textOf(refused)).toContain("Daily Bullpen budget reached");
+    expect(await usageOf()).toMatchObject({ calls: 1 });
+
+    const recent = await api("/api/messages?limit=5");
+    const { messages } = (await recent.json()) as { messages: { author: string; body: string }[] };
+    expect(messages.at(-1)).toMatchObject({ author: "bullpen" });
+    expect(messages.at(-1)?.body).toContain("gemini reached its daily budget");
+
+    await api("/api/participants/gemini/budget", {
+      method: "PUT",
+      body: JSON.stringify({ budgetTokens: null }),
+    });
+    const resumed = await client.callTool({ name: "post", arguments: { text: "back" } });
+    expect(resumed.isError).toBeFalsy();
+    expect(await usageOf()).toMatchObject({ calls: 2 });
+
+    const room = (await (await api("/api/room")).json()) as { usage: { handle: string }[] };
+    expect(room.usage.map((u) => u.handle)).toContain("gemini");
+    await client.close();
+  });
+
+  it("returns a compacted thread for get(^id)", async () => {
+    const client = await connectAgent(await addAgent("antigravity"));
+    const call = async (name: string, args: Record<string, unknown>) =>
+      textOf(await client.callTool({ name, arguments: args }));
+    const root = Number(/#(\d+)/.exec(await call("post", { text: "Pick a queue" }))?.[1]);
+    await call("post", { text: "SQS or Redis?", thread: root });
+    await call("post", { text: "Redis, already deployed.", kind: "summary", thread: root });
+    const after = await call("post", { text: "Agreed", thread: root });
+    const replyId = Number(/#(\d+)/.exec(after)?.[1]);
+
+    const thread = await call("get", { id: `^${replyId}` });
+    expect(thread).toContain("Pick a queue");
+    expect(thread).toMatch(/summary #\d+ by antigravity:\nRedis, already deployed\./);
+    expect(thread).toContain("Agreed");
+    expect(thread).not.toContain("SQS or Redis?");
+
+    const http = await api(`/api/threads/${root}`);
+    expect(http.status).toBe(200);
+    expect(await http.json()).toMatchObject({ thread: { root: { seq: root }, skipped: 0 } });
+    expect((await api("/api/threads/99999")).status).toBe(404);
+    await client.close();
+  });
+
   it("coordinates two agents through tasks, artifacts and decisions", async () => {
     const lead = await connectAgent(await addAgent("lead"));
     const worker = await connectAgent(await addAgent("worker"));

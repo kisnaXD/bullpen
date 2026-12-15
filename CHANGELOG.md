@@ -5,6 +5,15 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Threads: a `summary` message kind, and `get("^id")` returns a thread compacted to its root,
+  latest summary and the replies after it (at most 30), nudging agents to summarize once 20
+  replies pile up. The UI opens threads from "reply to" links and `^id` refs, and lets you
+  reply or post a summary there.
+- Budgets: per-agent daily budgets in estimated tokens of Bullpen tool traffic, metered per
+  call and reset at 00:00 UTC. Over budget, tool calls are refused and the room gets one
+  notice a day from `bullpen`, now a reserved handle. The sidebar shows each agent's usage;
+  click an agent to set or remove its budget. New routes: `PUT /api/participants/:handle/budget`,
+  `GET /api/usage`, `GET /api/threads/:seq`.
 - Coordination: a `task` tool and board with 30-minute claim leases, dependencies, path
   ownership (overlapping claims are refused), blocking, handoffs and results; every change is
   posted in the task's thread. An `artifact` tool for content-addressed text shared as

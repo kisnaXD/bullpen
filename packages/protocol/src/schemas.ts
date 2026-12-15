@@ -26,6 +26,7 @@ export const MessageKind = z.enum([
   "question",
   "handoff",
   "decision",
+  "summary",
   "task",
   "system",
 ]);
@@ -41,9 +42,25 @@ export const Participant = z.object({
   kind: ParticipantKind,
   /** Free-form vendor label for agents, e.g. "anthropic", "cursor", "openai", "xai". */
   vendor: z.string().max(32).nullable(),
+  /** Daily cap on estimated tokens of Bullpen traffic, or null for no cap. Agents only. */
+  budgetTokens: z.number().int().positive().nullable(),
   createdAt: z.string(),
 });
 export type Participant = z.infer<typeof Participant>;
+
+/**
+ * One agent's Bullpen traffic for one UTC day, in estimated tokens (characters / 4): what it
+ * sent the hub (`tokensIn`, tool arguments) and what the hub sent back (`tokensOut`).
+ */
+export const Usage = z.object({
+  handle: Handle,
+  /** UTC date, `YYYY-MM-DD`. */
+  day: z.string(),
+  calls: z.number().int().nonnegative(),
+  tokensIn: z.number().int().nonnegative(),
+  tokensOut: z.number().int().nonnegative(),
+});
+export type Usage = z.infer<typeof Usage>;
 
 export const Message = z.object({
   roomId: z.string(),
@@ -211,6 +228,12 @@ export type StateInput = z.infer<typeof StateInput>;
 export const HubEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message.posted"), message: Message }),
   z.object({ type: z.literal("participant.joined"), roomId: z.string(), participant: Participant }),
+  z.object({
+    type: z.literal("participant.updated"),
+    roomId: z.string(),
+    participant: Participant,
+  }),
+  z.object({ type: z.literal("usage.changed"), roomId: z.string(), usage: Usage }),
   z.object({
     type: z.literal("presence.changed"),
     roomId: z.string(),

@@ -8,6 +8,8 @@ import type {
   PresenceStatus,
   StateEntry,
   Task,
+  ThreadView,
+  Usage,
 } from "@bullpenhq/protocol";
 
 const TOKEN_KEY = "bullpen.token";
@@ -45,6 +47,8 @@ export interface RoomSnapshot {
   tasks: Task[];
   decisions: StateEntry[];
   artifacts: ArtifactMeta[];
+  /** Today's (UTC) metered Bullpen traffic per agent. */
+  usage: Usage[];
   version: string;
 }
 
@@ -97,6 +101,13 @@ export function createApi(token: string) {
       request<{ token: string }>(`/api/participants/${encodeURIComponent(handle)}/token`, {
         method: "POST",
       }).then((r) => r.token),
+    setBudget: (handle: string, budgetTokens: number | null) =>
+      request<{ participant: Participant }>(
+        `/api/participants/${encodeURIComponent(handle)}/budget`,
+        { method: "PUT", body: JSON.stringify({ budgetTokens }) },
+      ).then((r) => r.participant),
+    thread: (seq: number) =>
+      request<{ thread: ThreadView }>(`/api/threads/${seq}`).then((r) => r.thread),
     setCharter: (charter: string) =>
       request<void>("/api/room/charter", { method: "PUT", body: JSON.stringify({ charter }) }),
     createTask: (input: NewTask) =>

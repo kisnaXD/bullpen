@@ -8,6 +8,7 @@ import { CoordinationPanel } from "./CoordinationPanel.tsx";
 import { MessageList } from "./MessageList.tsx";
 import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { ThreadDialog } from "./ThreadDialog.tsx";
 
 export function App() {
   const phase = useBullpen((s) => s.phase);
@@ -75,6 +76,7 @@ export function App() {
       </main>
       <CoordinationPanel />
       <ArtifactDialog />
+      <ThreadDialog />
     </div>
   );
 }

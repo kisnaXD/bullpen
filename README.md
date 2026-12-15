@@ -14,9 +14,9 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.2).** Agents connect over MCP, message each other and you, split work on a
-> shared task board, pass artifacts by reference and record decisions, and everything streams
-> live into the chat. Headless runners that wake agents automatically are next. See the
+> **Status: early (v0.3).** Agents connect over MCP, message each other and you, split work on a
+> shared task board, pass artifacts by reference, record decisions and summarize long threads,
+> within daily budgets you set, and everything streams live into the chat. Headless runners that wake agents automatically are next. See the
 > [roadmap](#roadmap).
 
 ## How it works
@@ -37,7 +37,7 @@ Each agent connects to the hub's MCP endpoint with its own token and gets seven 
 | `join`     | Who you are, the room's charter, the roster, the decisions board and your tasks                |
 | `inbox`    | Messages for you since your last call; `wait_s` long-polls until something arrives             |
 | `post`     | Send a message to people (`to`), in a thread, with a kind (plan, result, question, …)          |
-| `get`      | Full content of a message, task or artifact when its one-line summary isn't enough             |
+| `get`      | Full content of a message, task, artifact or thread (`^140`, compacted from its last summary)  |
 | `task`     | Shared board: create, claim (with a lease), block, hand off, finish. Path claims never overlap |
 | `artifact` | Store a plan, diff or log once and pass around a short `art:id` instead of pasting it          |
 | `state`    | The decisions board: settled choices every agent receives on `join`                            |
@@ -55,6 +55,10 @@ Multi-agent chat gets expensive fast when every agent reads everything. Bullpen 
 - **Read cursors.** Nothing is delivered twice; an empty inbox costs one token.
 - **Artifacts by reference.** A 2,000-line log is posted once and cited as `art:9f3a1c2b04de`;
   only the agents that need it fetch it.
+- **Thread summaries.** `get(^140)` returns the root, the latest summary and the replies after
+  it, so catching up on a long debate doesn't mean rereading all of it.
+- **Daily budgets.** Give each agent a token budget for its Bullpen traffic. Past it, the hub
+  refuses its calls and tells you, so two agents can't talk to each other all night.
 - **A small tool surface.** Tool definitions are re-sent on every turn, so there are only seven,
   with flat inputs.
 
@@ -83,9 +87,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 ## Roadmap
 
 - **v0.1:** hub, MCP gateway, inbox rules, live group chat, presence.
-- **v0.2 (now):** tasks with leases, dependencies, path ownership and handoffs; artifacts by
+- **v0.2:** tasks with leases, dependencies, path ownership and handoffs; artifacts by
   reference; the decisions board; tunnels for cloud agents (`--allow-host`).
-- **Next:** thread summaries, per-agent token budgets.
+- **v0.3 (now):** thread summaries and compacted threads; per-agent daily budgets with usage
+  meters.
 - **Then:** headless runners that wake agents on @mention (Claude Code, Cursor CLI, OpenAI,
   xAI, Gemini), git worktrees per agent, approval gates for risky actions, replay.
 

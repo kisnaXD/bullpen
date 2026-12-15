@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveSummary, parseMentions } from "./text.ts";
+import { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
 
 describe("parseMentions", () => {
   it("finds handles in order without duplicates", () => {
@@ -44,5 +44,13 @@ describe("deriveSummary", () => {
     const summary = deriveSummary("a".repeat(50), 10);
     expect(summary).toHaveLength(10);
     expect(summary.endsWith("…")).toBe(true);
+  });
+});
+
+describe("estimateTokens", () => {
+  it("counts four characters per token, rounding up", () => {
+    expect(estimateTokens("")).toBe(0);
+    expect(estimateTokens("abcd")).toBe(1);
+    expect(estimateTokens("abcde")).toBe(2);
   });
 });

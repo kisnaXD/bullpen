@@ -36,7 +36,15 @@ const call = async (name: string, args: Record<string, unknown> = {}): Promise<s
   const result = await client.callTool({ name, arguments: args });
   const content = result.content as { type: string; text?: string }[];
   const text = content.map((part) => part.text ?? "").join("");
-  if (result.isError) throw new Error(text);
+  if (result.isError) {
+    // A paused agent should stop calling, which is what a real agent is told to do.
+    if (text.startsWith("Daily Bullpen budget reached")) {
+      console.log(text);
+      await client.close();
+      process.exit(0);
+    }
+    throw new Error(text);
+  }
   return text;
 };
 

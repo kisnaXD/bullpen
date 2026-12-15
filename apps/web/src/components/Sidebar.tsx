@@ -1,14 +1,19 @@
+import { formatCount } from "@bullpenhq/protocol";
 import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useBullpen } from "../store.ts";
 import { AddAgentDialog } from "./AddAgentDialog.tsx";
 import { Avatar, PRESENCE_LABELS } from "./Avatar.tsx";
+import { BudgetDialog } from "./BudgetDialog.tsx";
+import { UsageMeter } from "./UsageMeter.tsx";
 
 export function Sidebar() {
   const participants = useBullpen((s) => s.participants);
   const presence = useBullpen((s) => s.presence);
   const version = useBullpen((s) => s.version);
+  const usage = useBullpen((s) => s.usage);
   const [adding, setAdding] = useState(false);
+  const [budgeting, setBudgeting] = useState<string | null>(null);
 
   const humans = participants.filter((p) => p.kind === "human");
   const agents = participants.filter((p) => p.kind === "agent");
@@ -51,15 +56,31 @@ export function Sidebar() {
         ) : (
           agents.map((p) => {
             const status = presence[p.handle] ?? "offline";
+            const today = usage[p.handle];
+            const used = today === undefined ? 0 : today.tokensIn + today.tokensOut;
+            const paused = p.budgetTokens !== null && used >= p.budgetTokens;
             return (
-              <Row
+              <button
                 key={p.handle}
-                name={p.displayName}
-                handle={p.handle}
-                detail={PRESENCE_LABELS[status]}
+                type="button"
+                onClick={() => setBudgeting(p.handle)}
+                className="block w-full rounded-md text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60"
+                title="Usage and budget"
               >
-                <Avatar participant={p} presence={status} size="sm" />
-              </Row>
+                <Row
+                  name={p.displayName}
+                  handle={p.handle}
+                  detail={paused ? "Paused: budget reached" : PRESENCE_LABELS[status]}
+                  meta={used > 0 ? `~${formatCount(used)}` : null}
+                >
+                  <Avatar participant={p} presence={status} size="sm" />
+                </Row>
+                {p.budgetTokens !== null ? (
+                  <div className="-mt-1 pr-2 pb-1.5 pl-[2.875rem]">
+                    <UsageMeter used={used} budget={p.budgetTokens} compact />
+                  </div>
+                ) : null}
+              </button>
             );
           })
         )}
@@ -67,6 +88,7 @@ export function Sidebar() {
 
       <footer className="px-4 py-3 text-xs text-zinc-400">v{version}</footer>
       <AddAgentDialog open={adding} onClose={() => setAdding(false)} />
+      <BudgetDialog handle={budgeting} onClose={() => setBudgeting(null)} />
     </aside>
   );
 }
@@ -84,22 +106,33 @@ function Row({
   name,
   handle,
   detail,
+  meta = null,
 }: {
   children: ReactNode;
   name: string;
   handle: string;
   detail: string | null;
+  /** Right-aligned, e.g. tokens used today. */
+  meta?: string | null;
 }) {
   return (
     <div className="flex items-center gap-2.5 rounded-md px-2 py-1.5">
       {children}
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <div className="truncate font-medium text-sm">{name}</div>
         <div className="truncate text-xs text-zinc-500">
           @{handle}
           {detail !== null ? ` · ${detail}` : ""}
         </div>
       </div>
+      {meta !== null ? (
+        <span
+          className="shrink-0 text-[0.6875rem] text-zinc-400 tabular-nums"
+          title="Est. tokens today"
+        >
+          {meta}
+        </span>
+      ) : null}
     </div>
   );
 }

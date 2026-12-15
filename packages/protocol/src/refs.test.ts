@@ -5,6 +5,7 @@ describe("parseRef", () => {
   it.each([
     ["142", { type: "message", seq: 142 }],
     ["#7", { type: "message", seq: 7 }],
+    ["^140", { type: "thread", seq: 140 }],
     [" task:3 ", { type: "task", id: 3 }],
     ["art:9f3a1c2b04de", { type: "artifact", id: "9f3a1c2b04de" }],
     ["ART:9F3A", { type: "artifact", id: "9f3a" }],
@@ -17,7 +18,7 @@ describe("parseRef", () => {
   });
 
   it("round-trips through formatRef", () => {
-    for (const text of ["#5", "task:12", "art:abcdef"]) {
+    for (const text of ["#5", "^9", "task:12", "art:abcdef"]) {
       const ref = parseRef(text);
       expect(ref && formatRef(ref)).toBe(text);
     }

@@ -26,7 +26,17 @@ export const LIMITS = {
   /** How many decisions `join` includes, and how long each value may be there. */
   stateInJoinMax: 20,
   stateInJoinValueChars: 120,
+  /** `get(^n)` shows at most this many messages after the thread's latest summary. */
+  threadTailMax: 30,
+  /** Past this many messages since the last summary, `get(^n)` asks for a new one. */
+  threadSummaryNudgeAt: 20,
+  /** Characters per estimated token. Rough on purpose: budgets need a stable meter, not a tokenizer. */
+  charsPerToken: 4,
+  budgetMaxTokens: 100_000_000,
 } as const;
+
+/** Author of messages the hub writes itself (budget notices and the like). */
+export const HUB_AUTHOR = "bullpen";
 
 /**
  * A participant's handle, as used in @mentions: lowercase, starts with a letter,

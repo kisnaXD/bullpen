@@ -2,6 +2,7 @@ export {
   ACTIVE_TASK_STATUSES,
   HANDLE_PATTERN,
   HANDLE_RULES,
+  HUB_AUTHOR,
   LIMITS,
   STATE_KEY_PATTERN,
   STATE_KEY_RULES,
@@ -36,11 +37,13 @@ export {
   TaskInput,
   TaskOp,
   TaskStatus,
+  Usage,
 } from "./schemas.ts";
-export { deriveSummary, parseMentions } from "./text.ts";
+export { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
 export {
   formatArtifactLine,
   formatBytes,
+  formatCount,
   formatInbox,
   formatMessageFull,
   formatMessageLine,
@@ -49,5 +52,8 @@ export {
   formatTaskFull,
   formatTaskLine,
   formatTaskList,
+  formatThread,
+  formatUsage,
+  type ThreadView,
   WIRE_LEGEND,
 } from "./wire.ts";

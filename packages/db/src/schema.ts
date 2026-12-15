@@ -1,5 +1,14 @@
 import { sql } from "drizzle-orm";
-import { index, integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 
 export const rooms = pgTable("rooms", {
   id: text("id").primaryKey(),
@@ -25,6 +34,8 @@ export const participants = pgTable(
     vendor: text("vendor"),
     /** SHA-256 of the participant's bearer token. The plaintext is shown once and never stored. */
     tokenHash: text("token_hash").unique(),
+    /** Daily cap on estimated tokens of Bullpen traffic. Null means no cap. */
+    budgetTokens: integer("budget_tokens"),
     /** Highest `seq` this participant has consumed through `inbox`. */
     lastReadSeq: integer("last_read_seq").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
@@ -45,7 +56,17 @@ export const messages = pgTable(
     recipients: text("recipients").array().notNull().default(sql`'{}'::text[]`),
     thread: integer("thread"),
     kind: text("kind", {
-      enum: ["chat", "plan", "result", "question", "handoff", "decision", "task", "system"],
+      enum: [
+        "chat",
+        "plan",
+        "result",
+        "question",
+        "handoff",
+        "decision",
+        "summary",
+        "task",
+        "system",
+      ],
     }).notNull(),
     summary: text("summary").notNull(),
     body: text("body").notNull(),
@@ -131,4 +152,22 @@ export const roomState = pgTable(
       .defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.roomId, table.key] })],
+);
+
+/** Per-agent, per-UTC-day meter of Bullpen tool traffic, in estimated tokens. */
+export const usage = pgTable(
+  "usage",
+  {
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    handle: text("handle").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    calls: integer("calls").notNull().default(0),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    /** Whether the room has been told this agent hit its budget today. */
+    budgetNoticePosted: boolean("budget_notice_posted").notNull().default(false),
+  },
+  (table) => [primaryKey({ columns: [table.roomId, table.handle, table.day] })],
 );
