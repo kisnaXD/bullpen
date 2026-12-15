@@ -48,4 +48,69 @@ describe("parseCommand", () => {
     expect(() => parseCommand(["up", "--handle", "Bad Name"])).toThrow(/--handle/);
     expect(() => parseCommand(["up", "--memory", "--data-dir", "x"])).toThrow(/cannot be combined/);
   });
+
+  describe("run", () => {
+    const env = { BULLPEN_TOKEN: "bp_fromenv" };
+
+    it("uses a preset, the token from the environment and passes arguments after --", () => {
+      expect(
+        parseCommand(["run", "--agent", "claude", "--", "--permission-mode", "acceptEdits"], env),
+      ).toEqual({
+        kind: "run",
+        url: "http://localhost:4317",
+        token: "bp_fromenv",
+        command: { preset: "claude", extraArgs: ["--permission-mode", "acceptEdits"] },
+        cwd: undefined,
+        worktree: false,
+        maxRunsPerHour: 12,
+        timeoutMinutes: 20,
+        prompt: undefined,
+      });
+    });
+
+    it("runs a custom command, adding {prompt} when it is missing", () => {
+      expect(parseCommand(["run", "--", "my-agent", "--task={prompt}"], env)).toMatchObject({
+        command: { custom: { file: "my-agent", args: ["--task={prompt}"] } },
+      });
+      expect(parseCommand(["run", "--", "my-agent", "--fast"], env)).toMatchObject({
+        command: { custom: { file: "my-agent", args: ["--fast", "{prompt}"] } },
+      });
+    });
+
+    it("parses limits, worktree and a flag token over the environment", () => {
+      expect(
+        parseCommand(
+          [
+            "run",
+            "--agent",
+            "codex",
+            "--token",
+            "bp_flag",
+            "--worktree",
+            "--max-runs",
+            "3",
+            "--timeout",
+            "5",
+          ],
+          env,
+        ),
+      ).toMatchObject({ token: "bp_flag", worktree: true, maxRunsPerHour: 3, timeoutMinutes: 5 });
+    });
+
+    it("rejects missing tokens, unknown presets and a missing command", () => {
+      expect(() => parseCommand(["run", "--agent", "claude"])).toThrow(/BULLPEN_TOKEN/);
+      expect(() => parseCommand(["run", "--agent", "eliza"], env)).toThrow(/Unknown --agent/);
+      expect(() => parseCommand(["run"], env)).toThrow(/needs --agent/);
+      expect(() => parseCommand(["run", "--agent", "claude", "--max-runs", "0"], env)).toThrow(
+        UsageError,
+      );
+      expect(() => parseCommand(["run", "--agent", "claude", "--url", "ftp://x"], env)).toThrow(
+        /--url/,
+      );
+    });
+  });
+
+  it("does not let up take a command after --", () => {
+    expect(() => parseCommand(["up", "--", "x"])).toThrow(UsageError);
+  });
 });

@@ -41,6 +41,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
+      cross-spawn:
+        specifier: 7.1.2
+        version: 7.1.2
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.3)
@@ -60,6 +63,9 @@ importers:
       '@bullpenhq/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
+      '@bullpenhq/runner':
+        specifier: workspace:*
+        version: link:../../packages/runner
       '@bullpenhq/web':
         specifier: workspace:*
         version: link:../web
@@ -167,6 +173,25 @@ importers:
       zod:
         specifier: 4.6.7
         version: 4.6.7
+
+  packages/runner:
+    dependencies:
+      '@bullpenhq/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      cross-spawn:
+        specifier: 7.1.2
+        version: 7.1.2
+    devDependencies:
+      '@bullpenhq/hub':
+        specifier: workspace:*
+        version: link:../hub
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.2
+        version: 1.32.2(zod@4.6.7)
+      '@types/cross-spawn':
+        specifier: 6.0.6
+        version: 6.0.6
 
 packages:
 
@@ -1304,6 +1329,9 @@ packages:
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
+
+  '@types/cross-spawn@6.0.6':
+    resolution: {integrity: sha512-fXRhhUkG4H3TQk5dBhQ7m/JDdSNHKwR2BBia62lhwEIq9xGiQKLxd6LymNhn47SjXhsUEPmxi+PKw2OkW4LLjA==}
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -3565,6 +3593,10 @@ snapshots:
     dependencies:
       '@types/deep-eql': 4.0.2
       assertion-error: 2.0.1
+
+  '@types/cross-spawn@6.0.6':
+    dependencies:
+      '@types/node': 22.20.8
 
   '@types/debug@4.1.13':
     dependencies:

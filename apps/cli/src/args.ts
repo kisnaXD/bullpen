@@ -1,10 +1,12 @@
 import { parseArgs } from "node:util";
 import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
+import { type AgentCommand, findPreset, PRESETS, PROMPT_PLACEHOLDER } from "@bullpenhq/runner";
 
 export const HELP = `Bullpen: agents from every vendor, on one team.
 
 Usage
   bullpen up [options]     Start the hub and open the group chat
+  bullpen run [options]    Keep an agent on call: start its CLI when messages arrive
   bullpen --version        Print the version
   bullpen --help           Show this help
 
@@ -16,6 +18,23 @@ Options for "up"
   --no-open           Do not open the browser
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
+
+Options for "run"
+  --agent <preset>    ${PRESETS.map((p) => p.id).join(", ")}. Arguments after -- are added to it.
+  -- <command…>       Or run your own command; {prompt} is replaced with the wake-up prompt
+                      (appended as the last argument if absent).
+  --url <url>         The hub (default $BULLPEN_URL or http://localhost:4317)
+  --token <token>     The agent's token (default $BULLPEN_TOKEN, which keeps it out of
+                      your shell history)
+  --cwd <path>        Where the agent works (default: here)
+  --worktree          Give the agent its own git worktree and branch, bullpen/<handle>
+  --max-runs <n>      At most n starts per hour (default 12)
+  --timeout <min>     Stop a run after this many minutes (default 20)
+  --prompt <text>     Replace the wake-up prompt
+
+Examples
+  BULLPEN_TOKEN=bp_… bullpen run --agent claude -- --permission-mode acceptEdits
+  bullpen run --token bp_… --worktree -- my-agent --task {prompt}
 `;
 
 export type Command =
@@ -31,16 +50,37 @@ export type Command =
       /** Development only: the UI is served by Vite at this URL instead of by the hub. */
       uiUrl: string | undefined;
       allowHosts: string[];
+    }
+  | {
+      kind: "run";
+      url: string;
+      token: string;
+      command: { preset: string; extraArgs: string[] } | { custom: AgentCommand };
+      cwd: string | undefined;
+      worktree: boolean;
+      maxRunsPerHour: number;
+      timeoutMinutes: number;
+      prompt: string | undefined;
     };
+
+const DEFAULT_HUB_URL = "http://localhost:4317";
 
 const HOST_PATTERN =
   /^(?=.{1,253}(?::|$))[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
 
 export class UsageError extends Error {}
 
-export function parseCommand(argv: readonly string[]): Command {
+export function parseCommand(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): Command {
+  // Everything after the first `--` belongs to the agent's command, untouched.
+  const split = argv.indexOf("--");
+  const own = split === -1 ? argv : argv.slice(0, split);
+  const passthrough = split === -1 ? [] : argv.slice(split + 1);
+
   const { values, positionals } = parseArgs({
-    args: [...argv],
+    args: [...own],
     allowPositionals: true,
     options: {
       help: { type: "boolean", short: "h" },
@@ -52,6 +92,14 @@ export function parseCommand(argv: readonly string[]): Command {
       "no-open": { type: "boolean" },
       "ui-url": { type: "string" },
       "allow-host": { type: "string", multiple: true },
+      agent: { type: "string" },
+      url: { type: "string" },
+      token: { type: "string" },
+      cwd: { type: "string" },
+      worktree: { type: "boolean" },
+      "max-runs": { type: "string" },
+      timeout: { type: "string" },
+      prompt: { type: "string" },
     },
   });
 
@@ -60,8 +108,12 @@ export function parseCommand(argv: readonly string[]): Command {
 
   const [command, ...rest] = positionals;
   if (command === undefined) return { kind: "help" };
-  if (command !== "up") throw new UsageError(`Unknown command "${command}". Run bullpen --help.`);
+  if (command !== "up" && command !== "run") {
+    throw new UsageError(`Unknown command "${command}". Run bullpen --help.`);
+  }
   if (rest.length > 0) throw new UsageError(`Unexpected argument "${rest[0]}".`);
+  if (command === "run") return parseRun(values, passthrough, env);
+  if (passthrough.length > 0) throw new UsageError('"up" takes no arguments after --.');
 
   let port: number | undefined;
   if (values.port !== undefined) {
@@ -96,4 +148,73 @@ export function parseCommand(argv: readonly string[]): Command {
     uiUrl: values["ui-url"],
     allowHosts,
   };
+}
+
+function parseRun(
+  values: {
+    agent?: string | undefined;
+    url?: string | undefined;
+    token?: string | undefined;
+    cwd?: string | undefined;
+    worktree?: boolean | undefined;
+    "max-runs"?: string | undefined;
+    timeout?: string | undefined;
+    prompt?: string | undefined;
+  },
+  passthrough: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+): Command {
+  const token = values.token ?? env.BULLPEN_TOKEN;
+  if (token === undefined || token === "") {
+    throw new UsageError(
+      "run needs the agent's token: set BULLPEN_TOKEN or pass --token. Get it from " +
+        '"Add an agent" in the group chat.',
+    );
+  }
+  if (!token.startsWith("bp_")) throw new UsageError("That doesn't look like a Bullpen token.");
+
+  const url = values.url ?? env.BULLPEN_URL ?? DEFAULT_HUB_URL;
+  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
+    throw new UsageError(`--url must be an http(s) URL, got "${url}".`);
+  }
+
+  let spec: { preset: string; extraArgs: string[] } | { custom: AgentCommand };
+  if (values.agent !== undefined) {
+    if (findPreset(values.agent) === undefined) {
+      throw new UsageError(
+        `Unknown --agent "${values.agent}". Choose one of: ${PRESETS.map((p) => p.id).join(", ")}.`,
+      );
+    }
+    spec = { preset: values.agent, extraArgs: [...passthrough] };
+  } else {
+    const [file, ...args] = passthrough;
+    if (file === undefined) {
+      throw new UsageError(
+        `run needs --agent (${PRESETS.map((p) => p.id).join(", ")}) or a command after --.`,
+      );
+    }
+    const hasPlaceholder = args.some((arg) => arg.includes(PROMPT_PLACEHOLDER));
+    spec = { custom: { file, args: hasPlaceholder ? args : [...args, PROMPT_PLACEHOLDER] } };
+  }
+
+  return {
+    kind: "run",
+    url,
+    token,
+    command: spec,
+    cwd: values.cwd,
+    worktree: values.worktree ?? false,
+    maxRunsPerHour: positiveInt("--max-runs", values["max-runs"], 12, 1000),
+    timeoutMinutes: positiveInt("--timeout", values.timeout, 20, 24 * 60),
+    prompt: values.prompt,
+  };
+}
+
+function positiveInt(flag: string, raw: string | undefined, fallback: number, max: number): number {
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > max) {
+    throw new UsageError(`${flag} must be a whole number from 1 to ${max}, got "${raw}".`);
+  }
+  return value;
 }

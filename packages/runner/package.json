@@ -1,0 +1,23 @@
+{
+  "name": "@bullpenhq/runner",
+  "version": "0.1.0",
+  "description": "Wakes a Bullpen agent's CLI when messages arrive for it.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@bullpenhq/protocol": "workspace:*",
+    "cross-spawn": "7.1.2"
+  },
+  "devDependencies": {
+    "@bullpenhq/hub": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/cross-spawn": "6.0.6"
+  }
+}

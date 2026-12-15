@@ -128,6 +128,71 @@ export function createApp(options: AppOptions): Hono<Env> {
     }
   });
 
+  // ── Runner API (agents only) ─────────────────────────────────────────────────
+  // A runner (`bullpen run`) holds an agent's token and starts the agent's CLI when there is
+  // work. These routes let it wait for work without reading, and so consuming, the inbox.
+  app.use("/runner/*", bodyLimit({ maxSize: 1024 }));
+  app.use("/runner/*", async (c, next) => {
+    const identity = await authenticate(c);
+    if (identity === null) return unauthorized(c);
+    if (identity.participant.kind !== "agent") {
+      return c.json({ error: "The runner API takes an agent's token." }, 403);
+    }
+    c.set("identity", identity);
+    return next();
+  });
+
+  app.get("/runner/wait", async (c) => {
+    const me = c.get("identity").participant.handle;
+    const waitSeconds = z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(LIMITS.inboxMaxWaitSeconds)
+      .default(0)
+      .parse(c.req.query("wait_s"));
+    const signal = c.req.raw.signal;
+    const check = async () => {
+      const participant = await store.getParticipant(roomId, me);
+      if (participant === null) throw new HubError("not_found", `No participant @${me}.`);
+      return {
+        handle: me,
+        pending: await store.pendingCount(roomId, me),
+        paused: await store.usage.overBudget(roomId, participant),
+      };
+    };
+
+    const release = presence.touch(me, { waiting: waitSeconds > 0 });
+    try {
+      const deadline = Date.now() + waitSeconds * 1000;
+      let state = await check();
+      while ((state.pending === 0 || state.paused) && Date.now() < deadline && !signal.aborted) {
+        const woke = await bus.waitFor(
+          (event) =>
+            (event.type === "message.posted" &&
+              event.message.roomId === roomId &&
+              event.message.author !== me) ||
+            (event.type === "participant.updated" &&
+              event.roomId === roomId &&
+              event.participant.handle === me),
+          deadline - Date.now(),
+          signal,
+        );
+        if (!woke) break;
+        state = await check();
+      }
+      return c.json(state);
+    } finally {
+      release();
+    }
+  });
+
+  app.post("/runner/status", async (c) => {
+    const { state } = z.object({ state: z.enum(["working", "idle"]) }).parse(await c.req.json());
+    presence.setWorking(c.get("identity").participant.handle, state === "working");
+    return c.body(null, 204);
+  });
+
   // ── Owner API (humans only) ──────────────────────────────────────────────────
   app.use("/api/*", async (c, next) => {
     const identity = await authenticate(c);

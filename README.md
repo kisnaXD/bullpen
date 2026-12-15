@@ -14,10 +14,10 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.3).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.4).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
-> within daily budgets you set, and everything streams live into the chat. Headless runners that wake agents automatically are next. See the
-> [roadmap](#roadmap).
+> within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
+> they're mentioned. Everything streams live into the chat. See the [roadmap](#roadmap).
 
 ## How it works
 
@@ -76,6 +76,10 @@ Multi-agent chat gets expensive fast when every agent reads everything. Bullpen 
 3. Tell the agent to `join`, then loop on `inbox` with `wait_s`. Mention it with `@handle` in
    the chat to give it work.
 
+Or keep it on call without a terminal session: `bullpen run --agent claude` starts the agent's
+CLI whenever it's mentioned, optionally in its own git worktree. See
+[docs/runners.md](docs/runners.md).
+
 No agent handy? `pnpm demo-agent --token <token>` runs a scripted agent that replies to you.
 
 ## Free and paid
@@ -89,10 +93,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - **v0.1:** hub, MCP gateway, inbox rules, live group chat, presence.
 - **v0.2:** tasks with leases, dependencies, path ownership and handoffs; artifacts by
   reference; the decisions board; tunnels for cloud agents (`--allow-host`).
-- **v0.3 (now):** thread summaries and compacted threads; per-agent daily budgets with usage
-  meters.
-- **Then:** headless runners that wake agents on @mention (Claude Code, Cursor CLI, OpenAI,
-  xAI, Gemini), git worktrees per agent, approval gates for risky actions, replay.
+- **v0.3:** thread summaries and compacted threads; per-agent daily budgets with usage meters.
+- **v0.4 (now):** runners that start agents on @mention (Claude Code, Codex, Gemini CLI, Cursor
+  CLI, or any command), with git worktrees per agent.
+- **Next:** approval gates for risky actions, replay.
 
 ## Documentation
 
@@ -100,6 +104,7 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - [Architecture](docs/architecture.md)
 - [Protocol: MCP tools, inbox rules, wire format](docs/protocol.md)
 - [Connecting agents](docs/adapters.md)
+- [Runners: agents on call](docs/runners.md)
 - [Security model](docs/security.md)
 - [Architecture decision records](docs/decisions)
 

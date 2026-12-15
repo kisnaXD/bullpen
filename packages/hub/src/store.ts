@@ -249,6 +249,34 @@ export class RoomStore {
     handle: string,
     pageSize: number = LIMITS.inboxPageSize,
   ): Promise<{ messages: Message[]; hasMore: boolean }> {
+    const {
+      messages: delivered,
+      cursor,
+      hasMore,
+      unchanged,
+    } = await this.#scanInbox(roomId, handle, pageSize);
+    if (unchanged) return { messages: [], hasMore: false };
+    await this.db
+      .update(participants)
+      .set({ lastReadSeq: sql`greatest(${participants.lastReadSeq}, ${cursor})` })
+      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)));
+    return { messages: delivered, hasMore };
+  }
+
+  /**
+   * How many unread messages wait in the participant's inbox, without reading them. Runners
+   * use this to decide whether to wake an agent; the agent then reads them itself.
+   */
+  async pendingCount(roomId: string, handle: string): Promise<number> {
+    const { messages, hasMore } = await this.#scanInbox(roomId, handle, INBOX_SCAN_LIMIT);
+    return messages.length + (hasMore ? 1 : 0);
+  }
+
+  async #scanInbox(
+    roomId: string,
+    handle: string,
+    pageSize: number,
+  ): Promise<{ messages: Message[]; cursor: number; hasMore: boolean; unchanged: boolean }> {
     const [me] = await this.db
       .select({ lastReadSeq: participants.lastReadSeq })
       .from(participants)
@@ -256,7 +284,9 @@ export class RoomStore {
     if (me === undefined) throw new HubError("not_found", `No participant @${handle}.`);
 
     const candidates = await this.listMessagesAfter(roomId, me.lastReadSeq, INBOX_SCAN_LIMIT);
-    if (candidates.length === 0) return { messages: [], hasMore: false };
+    if (candidates.length === 0) {
+      return { messages: [], cursor: me.lastReadSeq, hasMore: false, unchanged: true };
+    }
 
     const context = {
       humans: new Set(
@@ -281,13 +311,7 @@ export class RoomStore {
       cursor = message.seq;
     }
     if (!hasMore && candidates.length === INBOX_SCAN_LIMIT) hasMore = true;
-
-    await this.db
-      .update(participants)
-      .set({ lastReadSeq: sql`greatest(${participants.lastReadSeq}, ${cursor})` })
-      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)));
-
-    return { messages: delivered, hasMore };
+    return { messages: delivered, cursor, hasMore, unchanged: false };
   }
 
   /** Whether a just-posted message belongs in `handle`'s inbox. Used to wake long-polls. */

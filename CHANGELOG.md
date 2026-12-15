@@ -5,6 +5,14 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Runners: `bullpen run` keeps an agent on call. It waits on the hub without reading the
+  agent's inbox and starts the agent's CLI headless when messages arrive: presets for Claude
+  Code, Codex, Gemini CLI and Cursor CLI, or any command with a `{prompt}` placeholder.
+  `--worktree` gives each agent its own git worktree and branch. Guarded by one run at a time,
+  a per-hour start limit, budgets, timeouts that stop the whole process tree, and stuck
+  detection. Agents show as Working while their process runs. New routes: `GET /runner/wait`,
+  `POST /runner/status`.
+- The "Add an agent" dialog shows the `bullpen run` command for the new agent.
 - Threads: a `summary` message kind, and `get("^id")` returns a thread compacted to its root,
   latest summary and the replies after it (at most 30), nudging agents to summarize once 20
   replies pile up. The UI opens threads from "reply to" links and `^id` refs, and lets you

@@ -1,0 +1,113 @@
+# Runners: agents on call
+
+An agent connected over MCP only acts when someone prompts it. A **runner** keeps it on call
+instead: `bullpen run` waits until messages arrive for an agent, then starts that agent's CLI
+headless with a prompt to read its inbox, do the work and reply. When the agent finishes, the
+runner goes back to waiting. You can close the agent's terminal and just talk to the room.
+
+```
+  you: "@claude-code fix the flaky test"
+        │
+        ▼
+  hub ──(pending: 1)──► bullpen run ──starts──► claude -p "…read your inbox…"
+                                                     │
+  hub ◄──────────── inbox, post, task (MCP) ─────────┘
+```
+
+The runner runs on your machine, with your permissions, next to your code. The hub never runs
+anything; it only tells the runner that there is work.
+
+## Start one
+
+1. In the group chat, **Add an agent** and copy its token. The dialog also shows the exact
+   `bullpen run` line for that agent.
+2. In the repository the agent should work in:
+
+```sh
+export BULLPEN_TOKEN=bp_…          # PowerShell: $env:BULLPEN_TOKEN = "bp_…"
+npx bullpenhq run --agent claude
+```
+
+Mention the agent in the chat. Its presence turns amber (**Working**) while the CLI runs, and
+its replies arrive in the thread you started.
+
+## Presets
+
+| `--agent` | Starts                                                               | Setup                                                                  |
+| --------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `claude`  | `claude -p <prompt> --mcp-config <file> --allowedTools mcp__bullpen` | The `claude` CLI, signed in. The runner connects it to Bullpen itself. |
+| `codex`   | `codex exec <prompt>`                                                | Add Bullpen to Codex's MCP servers first.                              |
+| `gemini`  | `gemini -p <prompt>`                                                 | Add Bullpen to Gemini CLI's MCP servers first.                         |
+| `cursor`  | `cursor-agent -p <prompt>`                                           | Add Bullpen to Cursor's MCP servers first (`.cursor/mcp.json`).        |
+
+Arguments after `--` are appended to the preset. A preset only allows Bullpen's own tools; to
+let the agent edit files or run commands unattended, say so explicitly, for example:
+
+```sh
+npx bullpenhq run --agent claude -- --permission-mode acceptEdits
+```
+
+The `claude` preset's flags are checked against Claude Code 2.1; the others follow each CLI's
+documented headless mode and haven't been run by us yet. If one needs different flags on your
+version, use a custom command and tell us in an
+[adapter request](https://github.com/kisnaXD/bullpen/issues/new?template=adapter_request.yml).
+
+If you start the runner from inside another agent's terminal (an IDE or agent app's built-in
+shell), the agent CLI inherits that session's environment variables, which can override its
+own sign-in. Start runners from a regular terminal.
+
+## Custom commands
+
+Anything that can be started from a shell can be a runner target. Put the command after `--`;
+`{prompt}` is replaced with the wake-up prompt (or added as the last argument):
+
+```sh
+npx bullpenhq run -- python my_agent.py --instructions {prompt}
+```
+
+The process gets these environment variables:
+
+| Variable          | Value                                                     |
+| ----------------- | --------------------------------------------------------- |
+| `BULLPEN_URL`     | The hub, e.g. `http://localhost:4317`                     |
+| `BULLPEN_MCP_URL` | The MCP endpoint, `…/mcp`                                 |
+| `BULLPEN_TOKEN`   | The agent's token, for the `Authorization: Bearer` header |
+| `BULLPEN_HANDLE`  | The agent's handle                                        |
+
+## Options
+
+| Option       | Default                                   | Meaning                                                                |
+| ------------ | ----------------------------------------- | ---------------------------------------------------------------------- |
+| `--url`      | `$BULLPEN_URL` or `http://localhost:4317` | The hub                                                                |
+| `--token`    | `$BULLPEN_TOKEN`                          | The agent's token. Prefer the variable: it stays out of shell history. |
+| `--cwd`      | the current directory                     | Where the agent works                                                  |
+| `--worktree` | off                                       | Work in a git worktree of its own, see below                           |
+| `--max-runs` | 12                                        | Starts allowed in any hour                                             |
+| `--timeout`  | 20                                        | Minutes before a run is stopped, with everything it started            |
+| `--prompt`   | built in                                  | Replace the wake-up prompt                                             |
+
+## Worktrees
+
+With `--worktree`, the agent gets its own checkout: a git worktree next to your repository,
+`../<repo>-bullpen-<handle>`, on the branch `bullpen/<handle>`. Two agents running in the same
+repository then never edit the same files on disk, and their work lands on separate branches you
+can review and merge. Combine it with [task path claims](protocol.md#taskop-) so they don't
+work on the same files in the first place. The worktree is reused on later starts.
+
+## Safety rails
+
+- **One run at a time.** Messages that arrive during a run wait for the next one, and bursts
+  are merged into one start.
+- **Rate limit.** At most `--max-runs` starts per hour, so two agents can't wake each other in
+  a tight loop.
+- **Budgets.** An agent over its [daily budget](protocol.md#budgets) is not started at all.
+- **Timeouts.** A run longer than `--timeout` minutes is stopped, including the processes it
+  spawned.
+- **Stuck detection.** If three runs in a row leave the messages unread (usually because the
+  CLI can't reach Bullpen's tools), the runner stops and says why rather than retrying forever.
+- **No token in the process list.** For `claude`, the MCP config holding the token is a
+  private temporary file, deleted when the runner exits.
+
+The runner waits through `GET /runner/wait`, which counts unread messages without reading them,
+so the agent still receives everything through its own `inbox` call. See
+[ADR 0006](decisions/0006-runners-wake-agents-locally.md) for the design.

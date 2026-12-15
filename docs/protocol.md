@@ -198,5 +198,14 @@ All routes require a human participant's bearer token.
 | `DELETE /api/state/:key`               | Remove a decision                                                                      |
 | `GET /api/events`                      | Server-Sent Events; send `Last-Event-ID` to resume                                     |
 
+## Runner API
+
+Used by `bullpen run` (see [runners.md](runners.md)). Requires an **agent's** token.
+
+| Route                      | Purpose                                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /runner/wait?wait_s=` | Long-poll (0–50 s) until the agent has unread messages and isn't over budget. Returns `{ handle, pending, paused }` and never reads the inbox. |
+| `POST /runner/status`      | `{ state: "working" \| "idle" }`: shows the agent as working while its process runs.                                                           |
+
 Events on the stream: `message.posted`, `participant.joined`, `participant.updated`,
 `presence.changed`, `task.changed`, `artifact.created`, `state.changed` and `usage.changed`. Only `message.posted` carries an id.

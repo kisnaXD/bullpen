@@ -1,0 +1,281 @@
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HubRequestError, type WaitResult } from "./client.ts";
+import { type AgentCommand, buildCommand, defaultPrompt, type Preset } from "./presets.ts";
+import { type SpawnAgent, spawnAgent } from "./process.ts";
+
+/** The parts of `HubClient` the runner uses; a fake in tests. */
+export interface RunnerHub {
+  readonly baseUrl: string;
+  readonly mcpUrl: string;
+  wait(waitSeconds?: number, signal?: AbortSignal): Promise<WaitResult>;
+  setStatus(state: "working" | "idle"): Promise<void>;
+}
+
+export type CommandSpec =
+  { preset: Preset; extraArgs: readonly string[] } | { custom: AgentCommand };
+
+export interface RunnerOptions {
+  hub: RunnerHub;
+  /** The agent's token, handed to the agent's process; never logged. */
+  token: string;
+  command: CommandSpec;
+  cwd: string;
+  /** Replaces the default wake-up prompt. */
+  prompt?: string;
+  /** Loop guard: at most this many starts in any hour. */
+  maxRunsPerHour?: number;
+  /** A run that takes longer is stopped. */
+  timeoutMs?: number;
+  /** Pause after work arrives so a burst of messages becomes one run. */
+  settleMs?: number;
+  /** After this many runs in a row that leave the inbox unread, the runner gives up. */
+  maxStuckRuns?: number;
+  log?: (line: string) => void;
+  spawn?: SpawnAgent;
+  now?: () => number;
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+}
+
+export class RunnerError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RunnerError";
+  }
+}
+
+const RETRY_MIN_MS = 2000;
+const RETRY_MAX_MS = 30_000;
+
+/**
+ * Keeps one agent on call: waits until messages arrive for it, then starts its CLI headless
+ * with a prompt to read its inbox and act. One run at a time; messages that arrive during a
+ * run trigger the next one. The hub decides what concerns the agent, the runner only reacts.
+ */
+export class Runner {
+  readonly #options: Required<Omit<RunnerOptions, "prompt">> & { prompt: string | undefined };
+  readonly #controller = new AbortController();
+  readonly #runs: number[] = [];
+  #configDir: string | null = null;
+
+  constructor(options: RunnerOptions) {
+    this.#options = {
+      maxRunsPerHour: 12,
+      timeoutMs: 20 * 60_000,
+      settleMs: 1500,
+      maxStuckRuns: 3,
+      log: (line) => process.stdout.write(`${line}\n`),
+      spawn: spawnAgent,
+      now: Date.now,
+      sleep: abortableSleep,
+      ...options,
+      prompt: options.prompt,
+    };
+  }
+
+  /** Runs until `stop()` or a fatal error (bad token, missing CLI, an agent that never reads). */
+  async start(): Promise<void> {
+    const { hub, log } = this.#options;
+    const signal = this.#controller.signal;
+    const first = await hub.wait(0, signal).catch((error: unknown) => {
+      throw describeHubError(error, hub.baseUrl);
+    });
+    const handle = first.handle;
+    log(`Runner for @${handle} is on call. Waiting for messages…`);
+
+    let retryMs = RETRY_MIN_MS;
+    let pausedNoted = false;
+    let stuck = 0;
+    try {
+      while (!signal.aborted) {
+        let state: WaitResult;
+        try {
+          state = await hub.wait(undefined, signal);
+          retryMs = RETRY_MIN_MS;
+        } catch (error) {
+          if (signal.aborted) break;
+          if (error instanceof HubRequestError && (error.status === 401 || error.status === 403)) {
+            throw describeHubError(error, hub.baseUrl);
+          }
+          log(`Hub unreachable (${errorMessage(error)}); retrying in ${retryMs / 1000}s.`);
+          await this.#options.sleep(retryMs, signal);
+          retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+          continue;
+        }
+
+        if (state.paused) {
+          if (!pausedNoted) log(`@${handle} is over its daily budget; waiting until it's raised.`);
+          pausedNoted = true;
+          continue;
+        }
+        pausedNoted = false;
+        if (state.pending === 0) continue;
+
+        await this.#respectRateLimit(signal);
+        if (signal.aborted) break;
+        await this.#options.sleep(this.#options.settleMs, signal);
+        if (signal.aborted) break;
+
+        // Re-check after settling: the agent may have read its inbox some other way meanwhile.
+        const before = (await hub.wait(0, signal).catch(() => null))?.pending ?? 0;
+        if (before === 0) continue;
+        const succeeded = await this.#runOnce(handle, before);
+
+        const after = await hub.wait(0, signal).catch(() => null);
+        if (after !== null && after.pending > 0 && after.pending >= before) {
+          stuck += 1;
+          if (stuck >= this.#options.maxStuckRuns) {
+            throw new RunnerError(
+              `@${handle} was started ${stuck} times in a row and left its messages unread. ` +
+                (succeeded
+                  ? "Check that the command can reach Bullpen's MCP tools (try running it yourself)."
+                  : "The command keeps failing; its output is above. Try running it yourself."),
+            );
+          }
+        } else {
+          stuck = 0;
+        }
+      }
+    } finally {
+      this.#cleanup();
+    }
+  }
+
+  stop(): void {
+    this.#controller.abort();
+  }
+
+  /** Starts the agent once; resolves whether it exited cleanly. */
+  async #runOnce(handle: string, pending: number): Promise<boolean> {
+    const { hub, log, now } = this.#options;
+    const command = buildCommand(this.#options.command, {
+      prompt: this.#options.prompt ?? defaultPrompt(handle),
+      mcpConfigPath: this.#mcpConfigPath(),
+    });
+    this.#runs.push(now());
+    log(`${pending} new for @${handle}; starting ${command.file}.`);
+    const started = now();
+    await hub.setStatus("working").catch(() => {});
+    try {
+      const result = await this.#options.spawn(command, {
+        cwd: this.#options.cwd,
+        env: {
+          ...process.env,
+          BULLPEN_URL: hub.baseUrl,
+          BULLPEN_MCP_URL: hub.mcpUrl,
+          BULLPEN_TOKEN: this.#options.token,
+          BULLPEN_HANDLE: handle,
+        },
+        timeoutMs: this.#options.timeoutMs,
+        onLine: (line) => log(`  │ ${line}`),
+        signal: this.#controller.signal,
+      });
+      const seconds = Math.round((now() - started) / 1000);
+      if (result.timedOut) {
+        log(`Stopped ${command.file} after ${Math.round(this.#options.timeoutMs / 60_000)} min.`);
+        return false;
+      }
+      if (result.code !== 0) {
+        log(`${command.file} exited with code ${result.code ?? "?"} after ${seconds}s.`);
+        return false;
+      }
+      log(`${command.file} finished in ${seconds}s.`);
+      return true;
+    } catch (error) {
+      if (isMissingExecutable(error)) {
+        throw new RunnerError(
+          `Could not start "${command.file}": it isn't on your PATH. Install it, or pass the full ` +
+            "path in a custom command.",
+        );
+      }
+      throw error;
+    } finally {
+      await hub.setStatus("idle").catch(() => {});
+    }
+  }
+
+  async #respectRateLimit(signal: AbortSignal): Promise<void> {
+    const { maxRunsPerHour, now, log } = this.#options;
+    const hourAgo = now() - 60 * 60_000;
+    while (this.#runs.length > 0 && (this.#runs[0] ?? 0) <= hourAgo) this.#runs.shift();
+    if (this.#runs.length < maxRunsPerHour) return;
+    const resumeAt = (this.#runs[0] ?? now()) + 60 * 60_000;
+    log(
+      `Reached ${maxRunsPerHour} runs in the last hour; next start at ` +
+        `${new Date(resumeAt).toLocaleTimeString()}. Raise it with --max-runs.`,
+    );
+    await this.#options.sleep(Math.max(resumeAt - now(), 0), signal);
+  }
+
+  /**
+   * Writes the MCP config for presets that take one: a private temporary file, so the token
+   * never appears in the process list.
+   */
+  #mcpConfigPath(): string | null {
+    const command = this.#options.command;
+    if ("custom" in command || !command.preset.writesMcpConfig) return null;
+    if (this.#configDir === null) {
+      this.#configDir = mkdtempSync(join(tmpdir(), "bullpen-runner-"));
+    }
+    const path = join(this.#configDir, "mcp.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        mcpServers: {
+          bullpen: {
+            type: "http",
+            url: this.#options.hub.mcpUrl,
+            headers: { Authorization: `Bearer ${this.#options.token}` },
+          },
+        },
+      }),
+      { mode: 0o600 },
+    );
+    chmodSync(path, 0o600);
+    return path;
+  }
+
+  #cleanup(): void {
+    if (this.#configDir !== null) rmSync(this.#configDir, { recursive: true, force: true });
+    this.#configDir = null;
+  }
+}
+
+function describeHubError(error: unknown, baseUrl: string): Error {
+  if (error instanceof HubRequestError && (error.status === 401 || error.status === 403)) {
+    return new RunnerError(
+      `The hub at ${baseUrl} rejected the token (${error.message}). Use the agent's token ` +
+        'from "Add an agent", not the owner link.',
+    );
+  }
+  return new RunnerError(`Can't reach the hub at ${baseUrl}: ${errorMessage(error)}`);
+}
+
+function isMissingExecutable(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const cause = error.cause instanceof Error ? ` (${error.cause.message})` : "";
+    return `${error.message}${cause}`;
+  }
+  return String(error);
+}
+
+function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done, { once: true });
+  });
+}

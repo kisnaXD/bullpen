@@ -13,7 +13,16 @@ interface Created {
   handle: string;
   displayName: string;
   token: string;
+  vendor: string;
 }
+
+/** `bullpen run --agent` preset for each vendor that has a headless CLI. */
+const RUNNER_PRESETS: Record<string, string> = {
+  anthropic: "claude",
+  openai: "codex",
+  google: "gemini",
+  cursor: "cursor",
+};
 
 /** Suggests a handle from a display name: "Claude Code" → "claude-code". */
 function suggestHandle(name: string): string {
@@ -70,7 +79,7 @@ export function AddAgentDialog({ open, onClose }: Props) {
         displayName: displayName.trim(),
         vendor: vendor === "other" ? null : vendor,
       });
-      setCreated({ handle, displayName: displayName.trim(), token: result.token });
+      setCreated({ handle, displayName: displayName.trim(), token: result.token, vendor });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
@@ -169,6 +178,8 @@ function Connect({ created, onDone }: { created: Created; onDone: () => void }) 
     null,
     2,
   );
+  const preset = RUNNER_PRESETS[created.vendor];
+  const runner = `npx bullpenhq run ${preset === undefined ? "-- <your-agent-cli> {prompt}" : `--agent ${preset}`} --url ${window.location.origin} --token ${created.token}`;
   const firstPrompt =
     "Call the bullpen join tool, then loop: call inbox with wait_s=45, act on what you receive, " +
     "and post your results with the post tool. Stop when I tell you to.";
@@ -183,6 +194,10 @@ function Connect({ created, onDone }: { created: Created; onDone: () => void }) 
       <Snippet label="Cursor (.cursor/mcp.json)" value={cursor} />
       <Snippet label="Any MCP client" value={`URL: ${url}\nHeader: Authorization: ${auth}`} />
       <Snippet label="Then tell the agent" value={firstPrompt} />
+      <Snippet
+        label="Or keep it on call: Bullpen starts the agent whenever a message arrives"
+        value={runner}
+      />
       <div className="flex justify-end pt-1">
         <button type="button" onClick={onDone} className={PRIMARY}>
           Done

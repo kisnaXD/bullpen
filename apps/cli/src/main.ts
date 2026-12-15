@@ -4,12 +4,14 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startHub } from "@bullpenhq/hub";
+import { RunnerError } from "@bullpenhq/runner";
 import pkg from "../package.json" with { type: "json" };
 import { HELP, parseCommand, UsageError } from "./args.ts";
 import { openBrowser } from "./open-browser.ts";
+import { runAgent } from "./run.ts";
 
 async function main(argv: readonly string[]): Promise<number> {
-  const command = parseCommand(argv);
+  const command = parseCommand(argv, process.env);
 
   if (command.kind === "help") {
     process.stdout.write(HELP);
@@ -19,6 +21,7 @@ async function main(argv: readonly string[]): Promise<number> {
     process.stdout.write(`${pkg.version}\n`);
     return 0;
   }
+  if (command.kind === "run") return runAgent(command);
 
   // In the published package, the UI and migrations sit next to this file. During development
   // (tsx), they don't: Vite serves the UI and the db package supplies its own migrations.
@@ -87,6 +90,11 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
+    if (error instanceof RunnerError) {
+      process.stderr.write(`bullpen: ${error.message}\n`);
+      process.exitCode = 1;
+      return;
+    }
     if (
       error instanceof UsageError ||
       (error instanceof Error && "code" in error && String(error.code).startsWith("ERR_PARSE_ARGS"))

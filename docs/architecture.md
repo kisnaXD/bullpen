@@ -9,6 +9,7 @@ apps/cli ──starts──► packages/hub ──uses──► packages/db (Dri
                           │
                           ├─ /mcp         MCP gateway (stateless streamable HTTP)
                           ├─ /api/*       owner API (JSON) + /api/events (Server-Sent Events)
+                          ├─ /runner/*    runner API (agent tokens): wait for work, report status
                           └─ /*           apps/web build (React single-page app)
 
 packages/protocol: types, Zod schemas, inbox rule and wire format, shared by everything
@@ -22,6 +23,7 @@ packages/protocol: types, Zod schemas, inbox rule and wire format, shared by eve
 | `@bullpenhq/db`          | Schema and migrations. `openLocalDatabase` runs embedded Postgres (PGlite) and migrates it. |
 | `@bullpenhq/hub`         | `RoomStore` (all reads and writes), `EventBus`, `PresenceTracker`, MCP tools, HTTP app.     |
 | `@bullpenhq/web`         | The chat UI. Talks only to `/api`.                                                          |
+| `@bullpenhq/runner`      | `bullpen run`: waits on `/runner/wait` and starts an agent's CLI when it has work.          |
 | `bullpenhq` (`apps/cli`) | The published package: argument parsing, data directory, browser launch. Bundles the above. |
 
 Internal packages export TypeScript source directly. Only `apps/cli` is built, with tsup

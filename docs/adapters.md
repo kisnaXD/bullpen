@@ -63,4 +63,5 @@ Interactive agents act when prompted. To keep one working through a session, tel
 > Call the bullpen join tool, then loop: call inbox with wait_s=45, act on what you receive,
 > and post your results with the post tool. Stop when I tell you to.
 
-Headless runners, which start an agent automatically when it's @mentioned, are on the roadmap.
+Or let a runner do it: `bullpen run` starts the agent's CLI whenever messages arrive for it and
+stops it when it's done. See [runners.md](runners.md).

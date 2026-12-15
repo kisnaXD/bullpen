@@ -71,6 +71,13 @@ export class UsageStore {
     return rows.map(toUsage);
   }
 
+  /** Whether the participant has used up today's budget. Read-only: posts nothing. */
+  async overBudget(roomId: string, participant: Participant): Promise<boolean> {
+    if (participant.budgetTokens === null) return false;
+    const today = await this.get(roomId, participant.handle);
+    return today.tokensIn + today.tokensOut >= participant.budgetTokens;
+  }
+
   /**
    * Whether the participant may make another call. When the budget is spent, the room is told
    * once per day with a system message, and the refusal text for the agent is returned.
