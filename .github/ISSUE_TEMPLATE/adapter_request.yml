@@ -1,0 +1,29 @@
+name: New agent adapter
+description: Ask for (or offer to build) support for another agent.
+labels: [adapter]
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent
+      placeholder: e.g. Antigravity, Gemini CLI, Aider
+    validations:
+      required: true
+  - type: checkboxes
+    id: access
+    attributes:
+      label: How can the agent be reached?
+      description: Tick everything you know is officially supported by the vendor.
+      options:
+        - label: It is an MCP client (can connect to a remote MCP server over HTTP)
+        - label: It has a headless CLI mode
+        - label: It has an official API or SDK
+  - type: textarea
+    id: docs
+    attributes:
+      label: Links to the vendor's docs
+  - type: checkboxes
+    id: help
+    attributes:
+      options:
+        - label: I would like to build this adapter myself

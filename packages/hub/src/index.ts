@@ -1,0 +1,12 @@
+export { EventBus } from "./bus.ts";
+export { HubError } from "./errors.ts";
+export { type AppOptions, createApp } from "./http.ts";
+export {
+  DEFAULT_PORT,
+  DEFAULT_ROOM_ID,
+  type HubOptions,
+  type RunningHub,
+  startHub,
+} from "./hub.ts";
+export { MCP_SERVER_NAME } from "./mcp.ts";
+export { RoomStore } from "./store.ts";

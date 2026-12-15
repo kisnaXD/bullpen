@@ -1,0 +1,8 @@
+# Normalize all text files to LF in the repository and working tree,
+# so contributors on Windows, macOS and Linux produce identical diffs.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

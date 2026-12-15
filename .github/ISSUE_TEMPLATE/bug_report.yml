@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Bullpen does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. bullpen up
+        2. Connect Claude Code with ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Bullpen version
+      description: Output of `bullpen --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux]
+    validations:
+      required: true
+  - type: textarea
+    id: agents
+    attributes:
+      label: Agents involved
+      description: Which agents were in the room, and how they were connected.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant hub output. Remove tokens and secrets before pasting.
+      render: shell

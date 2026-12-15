@@ -1,0 +1,232 @@
+import { Handle, type HubEvent, PostInput } from "@bullpenhq/protocol";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
+import { streamSSE } from "hono/streaming";
+import { z } from "zod";
+import type { EventBus } from "./bus.ts";
+import { HubError } from "./errors.ts";
+import { createMcpServer } from "./mcp.ts";
+import type { PresenceTracker } from "./presence.ts";
+import type { Identity, RoomStore } from "./store.ts";
+import { readBearer } from "./tokens.ts";
+
+const MAX_BODY_BYTES = 256 * 1024;
+const SSE_KEEPALIVE_MS = 25_000;
+const SSE_REPLAY_LIMIT = 1_000;
+
+export interface AppOptions {
+  store: RoomStore;
+  bus: EventBus;
+  presence: PresenceTracker;
+  roomId: string;
+  version: string;
+  /**
+   * `Host` header values the hub answers to. Anything else is rejected, which blocks
+   * DNS-rebinding attacks from web pages against this local server. Read on every request,
+   * so it may be filled in after the port is known.
+   */
+  allowedHosts: readonly string[];
+  /** Directory of the built web UI. Omit to serve the API only (development, tests). */
+  webRoot?: string;
+}
+
+type Env = { Variables: { identity: Identity } };
+
+const NewAgent = z.object({
+  handle: Handle,
+  displayName: z.string().trim().min(1).max(64),
+  vendor: z.string().trim().min(1).max(32).nullable().optional(),
+});
+
+const Charter = z.object({ charter: z.string().max(8_000) });
+
+export function createApp(options: AppOptions): Hono<Env> {
+  const { store, bus, presence, roomId, version } = options;
+  const app = new Hono<Env>();
+
+  app.use("*", async (c, next) => {
+    const host = c.req.header("host")?.toLowerCase();
+    if (host === undefined || !options.allowedHosts.includes(host)) {
+      return c.text("Forbidden: unexpected Host header.", 403);
+    }
+    return next();
+  });
+  app.use("*", secureHeaders());
+  app.use("/api/*", bodyLimit({ maxSize: MAX_BODY_BYTES }));
+  app.use("/mcp", bodyLimit({ maxSize: MAX_BODY_BYTES }));
+
+  app.onError((error, c) => {
+    if (error instanceof HubError) {
+      const status = error.code === "not_found" ? 404 : error.code === "conflict" ? 409 : 400;
+      return c.json({ error: error.message }, status);
+    }
+    if (error instanceof z.ZodError) {
+      return c.json({ error: "Invalid request.", issues: error.issues }, 400);
+    }
+    console.error("[bullpen] unhandled error", error);
+    return c.json({ error: "Internal error." }, 500);
+  });
+
+  const authenticate = async (c: Context<Env>): Promise<Identity | null> => {
+    const token = readBearer(c.req.header("authorization"));
+    if (token === null) return null;
+    const identity = await store.authenticate(token);
+    return identity?.roomId === roomId ? identity : null;
+  };
+
+  const unauthorized = (c: Context<Env>) => {
+    c.header("WWW-Authenticate", 'Bearer realm="bullpen"');
+    return c.json({ error: "Missing or invalid bearer token." }, 401);
+  };
+
+  // ── MCP gateway ──────────────────────────────────────────────────────────────
+  // Stateless: every request gets a fresh server bound to the caller's identity, so the hub
+  // keeps no per-session state and any instance can serve any agent.
+  app.all("/mcp", async (c) => {
+    const identity = await authenticate(c);
+    if (identity === null) return unauthorized(c);
+    const server = createMcpServer({ store, bus, presence, identity, version });
+    const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+    await server.connect(transport);
+    try {
+      return await transport.handleRequest(c.req.raw);
+    } finally {
+      await server.close();
+    }
+  });
+
+  // ── Owner API (humans only) ──────────────────────────────────────────────────
+  app.use("/api/*", async (c, next) => {
+    const identity = await authenticate(c);
+    if (identity === null) return unauthorized(c);
+    if (identity.participant.kind !== "human") {
+      return c.json({ error: "This API is for human participants. Agents use /mcp." }, 403);
+    }
+    c.set("identity", identity);
+    return next();
+  });
+
+  app.get("/api/room", async (c) => {
+    const [room, participants] = await Promise.all([
+      store.getRoom(roomId),
+      store.listParticipants(roomId),
+    ]);
+    return c.json({
+      room,
+      me: c.get("identity").participant,
+      participants,
+      presence: presence.snapshot(),
+      version,
+    });
+  });
+
+  app.put("/api/room/charter", async (c) => {
+    const { charter } = Charter.parse(await c.req.json());
+    await store.setCharter(roomId, charter);
+    return c.body(null, 204);
+  });
+
+  app.get("/api/messages", async (c) => {
+    const limit = z.coerce.number().int().min(1).max(500).catch(200).parse(c.req.query("limit"));
+    const after = c.req.query("after");
+    const messages =
+      after === undefined
+        ? await store.listRecentMessages(roomId, limit)
+        : await store.listMessagesAfter(roomId, z.coerce.number().int().min(0).parse(after), limit);
+    return c.json({ messages });
+  });
+
+  app.post("/api/messages", async (c) => {
+    const input = PostInput.parse(await c.req.json());
+    const message = await store.post(roomId, c.get("identity").participant.handle, input);
+    return c.json({ message }, 201);
+  });
+
+  app.post("/api/participants", async (c) => {
+    const input = NewAgent.parse(await c.req.json());
+    const result = await store.addParticipant(roomId, { ...input, kind: "agent" });
+    return c.json(result, 201);
+  });
+
+  app.post("/api/participants/:handle/token", async (c) => {
+    const handle = Handle.parse(c.req.param("handle"));
+    const token = await store.rotateToken(roomId, handle);
+    return c.json({ token });
+  });
+
+  // Live events. Message events carry their `seq` as the SSE id, so a reconnecting client
+  // sends Last-Event-ID and receives exactly what it missed.
+  app.get("/api/events", (c) => {
+    const lastEventId = Number(c.req.header("last-event-id") ?? c.req.query("after") ?? 0);
+    const after = Number.isSafeInteger(lastEventId) && lastEventId > 0 ? lastEventId : 0;
+
+    return streamSSE(c, async (stream) => {
+      const queue: HubEvent[] = [];
+      let wake: (() => void) | null = null;
+      const unsubscribe = bus.subscribe((event) => {
+        if (roomOf(event) !== roomId) return;
+        queue.push(event);
+        wake?.();
+      });
+      stream.onAbort(() => {
+        unsubscribe();
+        wake?.();
+      });
+
+      let lastSent = after;
+      const send = async (event: HubEvent) => {
+        if (event.type === "message.posted") {
+          if (event.message.seq <= lastSent) return;
+          lastSent = event.message.seq;
+          await stream.writeSSE({
+            id: String(event.message.seq),
+            event: event.type,
+            data: JSON.stringify(event),
+          });
+          return;
+        }
+        await stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
+      };
+
+      // Subscribed before replaying, so nothing posted during the replay is lost.
+      for (const message of await store.listMessagesAfter(roomId, after, SSE_REPLAY_LIMIT)) {
+        await send({ type: "message.posted", message });
+      }
+
+      while (!stream.aborted) {
+        const event = queue.shift();
+        if (event !== undefined) {
+          await send(event);
+          continue;
+        }
+        const timedOut = await new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => resolve(true), SSE_KEEPALIVE_MS);
+          wake = () => {
+            clearTimeout(timer);
+            resolve(false);
+          };
+        });
+        wake = null;
+        if (timedOut && !stream.aborted) await stream.writeSSE({ event: "ping", data: "" });
+      }
+    });
+  });
+
+  app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
+
+  // ── Web UI ───────────────────────────────────────────────────────────────────
+  if (options.webRoot !== undefined) {
+    app.use("/*", serveStatic({ root: options.webRoot }));
+    // Single-page app: unknown paths render index.html and the client router takes over.
+    app.get("*", serveStatic({ root: options.webRoot, path: "index.html" }));
+  }
+
+  return app;
+}
+
+function roomOf(event: HubEvent): string {
+  return event.type === "message.posted" ? event.message.roomId : event.roomId;
+}

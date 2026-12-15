@@ -1,0 +1,160 @@
+import type {
+  HubEvent,
+  Message,
+  Participant,
+  PostInput,
+  PresenceStatus,
+} from "@bullpenhq/protocol";
+
+const TOKEN_KEY = "bullpen.token";
+
+export class UnauthorizedError extends Error {
+  constructor() {
+    super("The owner token is missing or no longer valid.");
+    this.name = "UnauthorizedError";
+  }
+}
+
+/**
+ * `bullpen up` opens the UI as `/#token=…`. The token moves into localStorage and the fragment
+ * is removed from the address bar. Fragments are never sent to servers or written to logs.
+ */
+export function captureToken(): string | null {
+  const match = /(?:^#|&)token=([^&]+)/.exec(window.location.hash);
+  const fromHash = match?.[1];
+  if (fromHash !== undefined) {
+    localStorage.setItem(TOKEN_KEY, decodeURIComponent(fromHash));
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function forgetToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export interface RoomSnapshot {
+  room: { id: string; name: string; charter: string };
+  me: Participant;
+  participants: Participant[];
+  presence: Record<string, PresenceStatus>;
+  version: string;
+}
+
+export function createApi(token: string) {
+  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(path, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.body !== undefined && { "content-type": "application/json" }),
+        ...init.headers,
+      },
+    });
+    if (response.status === 401) throw new UnauthorizedError();
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? `Request failed (${response.status}).`);
+    }
+    return (response.status === 204 ? undefined : await response.json()) as T;
+  }
+
+  return {
+    room: () => request<RoomSnapshot>("/api/room"),
+    recentMessages: (limit = 200) =>
+      request<{ messages: Message[] }>(`/api/messages?limit=${limit}`).then((r) => r.messages),
+    post: (input: PostInput) =>
+      request<{ message: Message }>("/api/messages", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }).then((r) => r.message),
+    addAgent: (input: { handle: string; displayName: string; vendor: string | null }) =>
+      request<{ participant: Participant; token: string }>("/api/participants", {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    rotateToken: (handle: string) =>
+      request<{ token: string }>(`/api/participants/${encodeURIComponent(handle)}/token`, {
+        method: "POST",
+      }).then((r) => r.token),
+    setCharter: (charter: string) =>
+      request<void>("/api/room/charter", { method: "PUT", body: JSON.stringify({ charter }) }),
+    events: (options: EventStreamOptions) => streamEvents(token, options),
+  };
+}
+
+export type Api = ReturnType<typeof createApi>;
+
+export interface EventStreamOptions {
+  /** Highest message `seq` already shown; the hub replays everything after it. */
+  lastSeq: () => number;
+  onEvent: (event: HubEvent) => void;
+  onStatus: (status: "live" | "reconnecting") => void;
+  onUnauthorized: () => void;
+}
+
+/**
+ * Consumes the hub's Server-Sent Events stream. Uses fetch instead of EventSource because
+ * EventSource cannot send an Authorization header. Reconnects with capped backoff.
+ */
+function streamEvents(token: string, options: EventStreamOptions): () => void {
+  const controller = new AbortController();
+  let attempt = 0;
+
+  const connect = async (): Promise<void> => {
+    while (!controller.signal.aborted) {
+      try {
+        const response = await fetch("/api/events", {
+          headers: {
+            authorization: `Bearer ${token}`,
+            "last-event-id": String(options.lastSeq()),
+          },
+          signal: controller.signal,
+        });
+        if (response.status === 401) {
+          options.onUnauthorized();
+          return;
+        }
+        if (!response.ok || response.body === null) throw new Error(`HTTP ${response.status}`);
+        attempt = 0;
+        options.onStatus("live");
+        await readEvents(response.body, options.onEvent);
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      options.onStatus("reconnecting");
+      const delay = Math.min(10_000, 500 * 2 ** attempt++);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  };
+
+  void connect();
+  return () => controller.abort();
+}
+
+async function readEvents(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: HubEvent) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary !== -1) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf("\n\n");
+      const data = block
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).trimStart())
+        .join("\n");
+      if (data === "") continue;
+      onEvent(JSON.parse(data) as HubEvent);
+    }
+  }
+}

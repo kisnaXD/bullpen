@@ -1,0 +1,31 @@
+import { LIMITS } from "./constants.ts";
+
+const MENTION = /(?<![\w@])@([a-z](?:[a-z0-9]|-(?=[a-z0-9])){1,31})(?![\w-])/g;
+
+/**
+ * Extracts @handles from free text, in order of first appearance, without duplicates.
+ * Email addresses (`a@b.com`) are not mentions because the `@` follows a word character.
+ */
+export function parseMentions(text: string): string[] {
+  const seen = new Set<string>();
+  for (const match of text.matchAll(MENTION)) {
+    const handle = match[1];
+    if (handle !== undefined) seen.add(handle);
+  }
+  return [...seen];
+}
+
+/**
+ * Derives a one-line summary from a message body: the first non-empty line, with leading
+ * markdown markers removed and whitespace collapsed, truncated to `max` characters.
+ */
+export function deriveSummary(body: string, max: number = LIMITS.summaryMaxChars): string {
+  const firstLine =
+    body
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*(?:#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/, "").trim())
+      .find((line) => line.length > 0) ?? "";
+  const collapsed = firstLine.replace(/\s+/g, " ");
+  if (collapsed.length <= max) return collapsed;
+  return `${collapsed.slice(0, max - 1).trimEnd()}…`;
+}

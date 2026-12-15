@@ -1,0 +1,52 @@
+{
+  "name": "bullpenhq",
+  "version": "0.1.0",
+  "description": "Bullpen: agents from every vendor, on one team. Watch them work like a group chat.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "keywords": [
+    "mcp",
+    "ai-agents",
+    "multi-agent",
+    "claude",
+    "cursor",
+    "chatgpt",
+    "collaboration"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bullpenhq/bullpen.git",
+    "directory": "apps/cli"
+  },
+  "bin": {
+    "bullpen": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/main.ts up --no-open --data-dir ../../.bullpen/dev --ui-url http://localhost:5173",
+    "build": "tsup",
+    "start": "node dist/main.js up",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@hono/node-server": "2.1.13",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@bullpenhq/db": "workspace:*",
+    "@bullpenhq/hub": "workspace:*",
+    "@bullpenhq/protocol": "workspace:*",
+    "@bullpenhq/web": "workspace:*",
+    "tsup": "8.5.1",
+    "tsx": "4.23.16"
+  }
+}
