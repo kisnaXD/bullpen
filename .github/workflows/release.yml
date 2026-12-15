@@ -27,7 +27,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # Opens a "Version packages" PR when changesets are pending; publishes to npm once it merges.
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         with:
           publish: pnpm changeset publish
         env:
