@@ -268,10 +268,24 @@ export function createApp(options: AppOptions): Hono<Env> {
     return c.json(result, 201);
   });
 
-  app.post("/api/participants/:handle/token", async (c) => {
+  /** People sign in with the owner link; only agents' tokens are managed here. */
+  const agentHandle = async (c: Context<Env>): Promise<string> => {
     const handle = Handle.parse(c.req.param("handle"));
-    const token = await store.rotateToken(roomId, handle);
+    const participant = await store.getParticipant(roomId, handle);
+    if (participant === null) throw new HubError("not_found", `No participant @${handle}.`);
+    if (participant.kind !== "agent") {
+      throw new HubError("invalid", "Only agents' tokens are managed here.");
+    }
+    return handle;
+  };
+
+  app.post("/api/participants/:handle/token", async (c) => {
+    const token = await store.rotateToken(roomId, await agentHandle(c));
     return c.json({ token });
+  });
+
+  app.delete("/api/participants/:handle/token", async (c) => {
+    return c.json({ participant: await store.revokeToken(roomId, await agentHandle(c)) });
   });
 
   app.put("/api/participants/:handle/budget", async (c) => {

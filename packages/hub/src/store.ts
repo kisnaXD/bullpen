@@ -134,16 +134,35 @@ export class RoomStore {
     return { participant, token };
   }
 
-  /** Issues a new token for a participant, invalidating the previous one. */
+  /** Issues a new token for a participant, invalidating the previous one (or a revocation). */
   async rotateToken(roomId: string, handle: string): Promise<string> {
     const token = generateToken();
-    const rows = await this.db
-      .update(participants)
-      .set({ tokenHash: hashToken(token) })
-      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
-      .returning({ handle: participants.handle });
-    if (rows.length === 0) throw new HubError("not_found", `No participant @${handle}.`);
+    await this.setTokenHash(roomId, handle, hashToken(token));
     return token;
+  }
+
+  /**
+   * Takes a participant's token away. Every request with it fails from now on, including the
+   * next call of a long poll in flight; the participant and its history stay.
+   */
+  async revokeToken(roomId: string, handle: string): Promise<Participant> {
+    return this.setTokenHash(roomId, handle, null);
+  }
+
+  private async setTokenHash(
+    roomId: string,
+    handle: string,
+    tokenHash: string | null,
+  ): Promise<Participant> {
+    const [row] = await this.db
+      .update(participants)
+      .set({ tokenHash })
+      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
+      .returning();
+    if (row === undefined) throw new HubError("not_found", `No participant @${handle}.`);
+    const participant = toParticipant(row);
+    this.bus.publish({ type: "participant.updated", roomId, participant });
+    return participant;
   }
 
   async authenticate(token: string): Promise<Identity | null> {
@@ -350,6 +369,7 @@ function toParticipant(row: typeof participants.$inferSelect): Participant {
     kind: row.kind,
     vendor: row.vendor,
     budgetTokens: row.budgetTokens,
+    revoked: row.tokenHash === null,
     createdAt: row.createdAt,
   };
 }

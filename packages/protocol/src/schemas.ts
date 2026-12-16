@@ -37,6 +37,8 @@ export const Participant = z.object({
   vendor: z.string().max(32).nullable(),
   /** Daily cap on estimated tokens of Bullpen traffic, or null for no cap. Agents only. */
   budgetTokens: z.number().int().positive().nullable(),
+  /** True once the owner revoked its token: nothing can act as it until a new one is issued. */
+  revoked: z.boolean().default(false),
   createdAt: z.string(),
 });
 export type Participant = z.infer<typeof Participant>;

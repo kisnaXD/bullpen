@@ -105,6 +105,11 @@ export function createApi(token: string) {
       request<{ token: string }>(`/api/participants/${encodeURIComponent(handle)}/token`, {
         method: "POST",
       }).then((r) => r.token),
+    revokeToken: (handle: string) =>
+      request<{ participant: Participant }>(
+        `/api/participants/${encodeURIComponent(handle)}/token`,
+        { method: "DELETE" },
+      ).then((r) => r.participant),
     setBudget: (handle: string, budgetTokens: number | null) =>
       request<{ participant: Participant }>(
         `/api/participants/${encodeURIComponent(handle)}/budget`,

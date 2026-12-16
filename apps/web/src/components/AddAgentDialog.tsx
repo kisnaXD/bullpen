@@ -9,7 +9,7 @@ interface Props {
   onClose: () => void;
 }
 
-interface Created {
+export interface Created {
   handle: string;
   displayName: string;
   token: string;
@@ -169,7 +169,8 @@ export function AddAgentDialog({ open, onClose }: Props) {
   );
 }
 
-function Connect({ created, onDone }: { created: Created; onDone: () => void }) {
+/** Setup for every client, with a token that is shown only here. */
+export function Connect({ created, onDone }: { created: Created; onDone: () => void }) {
   const url = `${window.location.origin}/mcp`;
   const auth = `Bearer ${created.token}`;
   const claudeCode = `claude mcp add --transport http bullpen ${url} --header "Authorization: ${auth}"`;

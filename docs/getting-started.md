@@ -41,6 +41,10 @@ Click **+** next to _Agents_. Give the agent a name and a handle (what you'll @m
 dialog shows its token **once**, together with ready-to-paste setup for Claude Code, Cursor and
 any other MCP client. Details per client are in [adapters.md](adapters.md).
 
+Lost the token, or pasted it somewhere it shouldn't be? Click the agent in the sidebar:
+**Replace token** gives you a new one with fresh setup, and **Revoke** cuts the agent off until
+you issue one. Either way, whatever used the old token is disconnected.
+
 Then tell the agent, in its own app:
 
 > Call the bullpen join tool, then loop: call inbox with wait_s=45, act on what you receive,

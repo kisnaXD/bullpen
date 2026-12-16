@@ -293,6 +293,30 @@ describe("MCP gateway", () => {
 });
 
 describe("owner API", () => {
+  it("replaces and revokes agents' tokens", async () => {
+    const token = await addAgent("keyed");
+    const revoked = await api("/api/participants/keyed/token", { method: "DELETE" });
+    expect(revoked.status).toBe(200);
+    expect(
+      ((await revoked.json()) as { participant: { revoked: boolean } }).participant.revoked,
+    ).toBe(true);
+    expect((await api("/runner/me", { token })).status).toBe(401);
+    expect((await api("/mcp", { token, method: "POST", body: "{}" })).status).toBe(401);
+
+    const issued = await api("/api/participants/keyed/token", { method: "POST" });
+    const { token: fresh } = (await issued.json()) as { token: string };
+    expect((await api("/runner/me", { token: fresh })).status).toBe(200);
+    expect((await api("/runner/me", { token })).status).toBe(401);
+    const room = (await (await api("/api/room")).json()) as {
+      participants: { handle: string; revoked: boolean }[];
+    };
+    expect(room.participants.find((p) => p.handle === "keyed")?.revoked).toBe(false);
+
+    expect((await api("/api/participants/owner/token", { method: "DELETE" })).status).toBe(400);
+    expect((await api("/api/participants/owner/token", { method: "POST" })).status).toBe(400);
+    expect((await api("/api/participants/nobody/token", { method: "DELETE" })).status).toBe(404);
+  });
+
   it("creates and acts on tasks, decisions and artifacts", async () => {
     await addAgent("helper");
     const created = await api("/api/tasks", {

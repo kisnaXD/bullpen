@@ -269,7 +269,7 @@ async function checkEntry(
     await response.arrayBuffer();
     return fail(
       "the token isn't valid in this room",
-      "It was replaced, or its agent removed. Paste the agent's current token, or add the agent again in the chat",
+      "It was replaced or revoked. Click the agent in the chat's sidebar and replace its token",
     );
   }
   if (response.status === 403) {

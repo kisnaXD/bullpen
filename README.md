@@ -14,7 +14,7 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.10).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.11).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
@@ -114,9 +114,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   per data directory.
 - **v0.9:** notifications when an agent needs you: approvals, questions, @mentions and
   replies to your threads, counted in the tab title and optionally as desktop notifications.
-- **v0.10 (now):** `bullpen doctor` checks the hub, the room and every client set up on
+- **v0.10:** `bullpen doctor` checks the hub, the room and every client set up on
   this machine (URL, port, token), with a fix for each problem.
-- **Next:** a token menu per agent in the chat: rotate, revoke and copy setup again.
+- **v0.11 (now):** replace or revoke an agent's token from the chat, with fresh setup to paste.
+- **Next:** remove an agent from the room, and rename it.
 
 ## Documentation
 

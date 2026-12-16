@@ -3,8 +3,8 @@ import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useBullpen, useReadOnly } from "../store.ts";
 import { AddAgentDialog } from "./AddAgentDialog.tsx";
+import { AgentDialog } from "./AgentDialog.tsx";
 import { Avatar, PRESENCE_LABELS } from "./Avatar.tsx";
-import { BudgetDialog } from "./BudgetDialog.tsx";
 import { UsageMeter } from "./UsageMeter.tsx";
 
 export function Sidebar() {
@@ -14,7 +14,7 @@ export function Sidebar() {
   const usage = useBullpen((s) => s.usage);
   const readOnly = useReadOnly();
   const [adding, setAdding] = useState(false);
-  const [budgeting, setBudgeting] = useState<string | null>(null);
+  const [managing, setManaging] = useState<string | null>(null);
 
   const humans = participants.filter((p) => p.kind === "human");
   const agents = participants.filter((p) => p.kind === "agent");
@@ -65,15 +65,21 @@ export function Sidebar() {
               <button
                 key={p.handle}
                 type="button"
-                onClick={() => setBudgeting(p.handle)}
+                onClick={() => setManaging(p.handle)}
                 disabled={readOnly}
                 className="block w-full rounded-md text-left enabled:hover:bg-zinc-200/60 dark:enabled:hover:bg-zinc-800/60"
-                title="Usage and budget"
+                title="Usage, budget and access"
               >
                 <Row
                   name={p.displayName}
                   handle={p.handle}
-                  detail={paused ? "Paused: budget reached" : PRESENCE_LABELS[status]}
+                  detail={
+                    p.revoked
+                      ? "Access revoked"
+                      : paused
+                        ? "Paused: budget reached"
+                        : PRESENCE_LABELS[status]
+                  }
                   meta={used > 0 ? `~${formatCount(used)}` : null}
                 >
                   <Avatar participant={p} presence={status} size="sm" />
@@ -91,7 +97,7 @@ export function Sidebar() {
 
       <footer className="px-4 py-3 text-xs text-zinc-400">v{version}</footer>
       <AddAgentDialog open={adding} onClose={() => setAdding(false)} />
-      <BudgetDialog handle={budgeting} onClose={() => setBudgeting(null)} />
+      <AgentDialog handle={managing} onClose={() => setManaging(null)} />
     </aside>
   );
 }

@@ -5,6 +5,11 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Agent access: clicking an agent in the sidebar now also manages its token. **Replace
+  token** issues a new one and shows the setup to paste again; **Revoke** cuts the agent off
+  until you issue a new one, keeping its history. Participants carry `revoked`; new route
+  `DELETE /api/participants/:handle/token`. Both token routes refuse people's tokens, and
+  token changes now emit `participant.updated`.
 - CLI: `bullpen doctor` checks Node, the hub (running, same version) and the room, then finds
   Bullpen in the MCP configs of Claude Code, Cursor, Gemini CLI, Codex, Windsurf and VS Code,
   at home and in the project. It flags a wrong URL or port, an invalid token, the owner token
