@@ -7,6 +7,9 @@ export const HELP = `Bullpen: agents from every vendor, on one team.
 Usage
   bullpen up [options]     Start the hub and open the group chat
   bullpen run [options]    Keep an agent on call: start its CLI when messages arrive
+  bullpen open             Open the running hub's group chat again (new link not needed)
+  bullpen status           Is the hub running? The room at a glance
+  bullpen export [options] Save the room as JSON (re-openable for replay) or Markdown
   bullpen --version        Print the version
   bullpen --help           Show this help
 
@@ -18,6 +21,13 @@ Options for "up"
   --no-open           Do not open the browser
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
+
+Options for "open", "status" and "export"
+  --data-dir <path>   The room's data, as given to "up" (default ~/.bullpen/data)
+  --print             open: print the link instead of opening a browser
+  --format <f>        export: json (default) or md
+  -o, --output <path> export: where to write; - for stdout. Default: bullpen-<room>-<date>.<f>
+                      here, never overwriting. Works whether or not the hub is running.
 
 Options for "run"
   --agent <preset>    ${PRESETS.map((p) => p.id).join(", ")}. Arguments after -- are added to it.
@@ -33,6 +43,7 @@ Options for "run"
   --prompt <text>     Replace the wake-up prompt
 
 Examples
+  bullpen export --format md -o notes/launch-week.md
   BULLPEN_TOKEN=bp_… bullpen run --agent claude -- --permission-mode acceptEdits
   bullpen run --token bp_… --worktree -- my-agent --task {prompt}
 `;
@@ -50,6 +61,15 @@ export type Command =
       /** Development only: the UI is served by Vite at this URL instead of by the hub. */
       uiUrl: string | undefined;
       allowHosts: string[];
+    }
+  | { kind: "open"; dataDir: string | undefined; print: boolean }
+  | { kind: "status"; dataDir: string | undefined }
+  | {
+      kind: "export";
+      dataDir: string | undefined;
+      format: "json" | "md";
+      /** A path, "-" for stdout, or undefined for the default name in the current directory. */
+      output: string | undefined;
     }
   | {
       kind: "run";
@@ -69,6 +89,11 @@ const HOST_PATTERN =
   /^(?=.{1,253}(?::|$))[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
 
 export class UsageError extends Error {}
+
+/** A command that could not do its job; reported without a stack trace. */
+export class CliError extends Error {}
+
+const COMMANDS = ["up", "run", "open", "status", "export"] as const;
 
 export function parseCommand(
   argv: readonly string[],
@@ -100,6 +125,9 @@ export function parseCommand(
       "max-runs": { type: "string" },
       timeout: { type: "string" },
       prompt: { type: "string" },
+      print: { type: "boolean" },
+      format: { type: "string" },
+      output: { type: "string", short: "o" },
     },
   });
 
@@ -108,12 +136,28 @@ export function parseCommand(
 
   const [command, ...rest] = positionals;
   if (command === undefined) return { kind: "help" };
-  if (command !== "up" && command !== "run") {
+  if (!COMMANDS.some((known) => known === command)) {
     throw new UsageError(`Unknown command "${command}". Run bullpen --help.`);
   }
   if (rest.length > 0) throw new UsageError(`Unexpected argument "${rest[0]}".`);
   if (command === "run") return parseRun(values, passthrough, env);
-  if (passthrough.length > 0) throw new UsageError('"up" takes no arguments after --.');
+  if (passthrough.length > 0) throw new UsageError(`"${command}" takes no arguments after --.`);
+  if (values.print && command !== "open") throw new UsageError("--print is for open.");
+  if ((values.format !== undefined || values.output !== undefined) && command !== "export") {
+    throw new UsageError("--format and --output are for export.");
+  }
+  if (command === "open") {
+    return { kind: "open", dataDir: values["data-dir"], print: values.print ?? false };
+  }
+  if (command === "status") return { kind: "status", dataDir: values["data-dir"] };
+  if (command === "export") {
+    const format = values.format ?? "json";
+    if (format !== "json" && format !== "md") {
+      throw new UsageError(`--format must be json or md, got "${format}".`);
+    }
+    if (values.output === "") throw new UsageError("--output needs a path, or - for stdout.");
+    return { kind: "export", dataDir: values["data-dir"], format, output: values.output };
+  }
 
   let port: number | undefined;
   if (values.port !== undefined) {

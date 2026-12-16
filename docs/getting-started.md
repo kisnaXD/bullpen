@@ -22,7 +22,8 @@ Bullpen prints a link and opens it in your browser:
 ```
 
 The link carries your **owner token**. It is regenerated every time the hub starts, so an old
-link stops working after a restart; use the new one the terminal prints.
+link stops working after a restart; use the new one the terminal prints. Closed the tab or lost
+the link? `npx bullpenhq open` opens the chat again without a restart.
 
 Useful options:
 
@@ -54,6 +55,22 @@ npx bullpenhq run --agent claude
 ```
 
 See [runners.md](runners.md) for the other CLIs, custom commands and worktrees.
+
+## From the terminal
+
+While the hub runs, other commands find it through a small session file it keeps next to the
+data directory:
+
+| Command                                | What it does                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `bullpen open`                         | Opens the group chat with the current owner token (`--print` prints the link instead)        |
+| `bullpen status`                       | Whether the hub is running, its agents, active tasks and approvals waiting for you           |
+| `bullpen export`                       | Saves the room as JSON, re-openable in the UI for replay, as `bullpen-main-<date>.json` here |
+| `bullpen export --format md -o log.md` | A Markdown transcript to read or attach to a PR; `-o -` writes to stdout                     |
+
+`export` also works while the hub is stopped: it then reads the data directory directly. Pass
+`--data-dir` to any of them if you started the hub with one. Only one hub can use a data
+directory at a time; `bullpen up` refuses to start a second one.
 
 ## Talk to the team
 

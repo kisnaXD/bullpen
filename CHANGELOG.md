@@ -5,6 +5,13 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- CLI: `bullpen open` reopens the group chat with the current owner token, `bullpen status`
+  shows whether the hub runs and what's waiting for you, and `bullpen export` saves the room as
+  JSON or Markdown (`--format`, `-o`), through the running hub or straight from the data
+  directory when it's stopped. They find the hub through a session file `bullpen up` writes
+  next to the data directory.
+- `bullpen up` refuses to start when another hub already has the same data directory open,
+  which could corrupt it.
 - Search: a `search` tool finds earlier messages and artifacts by words (prefix), "phrases",
   `from:`, `kind:` and `in:`, answering one line per hit with the matches marked. Dotted names
   and paths match by their parts. Backed by Postgres full-text search with GIN indexes (new

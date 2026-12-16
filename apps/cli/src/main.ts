@@ -1,14 +1,22 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startHub } from "@bullpenhq/hub";
 import { RunnerError } from "@bullpenhq/runner";
 import pkg from "../package.json" with { type: "json" };
-import { HELP, parseCommand, UsageError } from "./args.ts";
+import { CliError, HELP, parseCommand, UsageError } from "./args.ts";
+import {
+  type CommandContext,
+  exportCommand,
+  openCommand,
+  resolveDataDir,
+  statusCommand,
+  unresponsive,
+} from "./commands.ts";
 import { openBrowser } from "./open-browser.ts";
 import { runAgent } from "./run.ts";
+import { findHub, ownerLink, removeSession, writeSession } from "./session.ts";
 
 async function main(argv: readonly string[]): Promise<number> {
   const command = parseCommand(argv, process.env);
@@ -29,9 +37,29 @@ async function main(argv: readonly string[]): Promise<number> {
   const bundledWeb = join(here, "web");
   const bundledMigrations = join(here, "drizzle");
 
+  const context: CommandContext = {
+    version: pkg.version,
+    ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+    cwd: process.cwd(),
+  };
+  if (command.kind === "open") return openCommand(command, context);
+  if (command.kind === "status") return statusCommand(command, context);
+  if (command.kind === "export") return exportCommand(command, context);
+
   let dataDir: string | undefined;
   if (!command.memory) {
-    dataDir = resolve(command.dataDir ?? join(homedir(), ".bullpen", "data"));
+    dataDir = resolveDataDir(command.dataDir);
+    // Embedded Postgres has no lock: a second hub on the same data would corrupt it.
+    const found = await findHub(dataDir);
+    if (found.state === "running") {
+      throw new CliError(
+        `Bullpen is already running on this data at ${found.session.url} (pid ${found.session.pid}). ` +
+          "Open it with: bullpen open",
+      );
+    }
+    if (found.state === "unresponsive") throw unresponsive(dataDir, found.session);
     mkdirSync(dataDir, { recursive: true });
   }
 
@@ -45,8 +73,21 @@ async function main(argv: readonly string[]): Promise<number> {
     ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
   });
 
-  const uiBase = command.uiUrl ?? hub.url;
-  const link = `${uiBase}/#token=${hub.ownerToken}`;
+  const session = {
+    pid: process.pid,
+    url: hub.url,
+    ...(command.uiUrl !== undefined && { uiUrl: command.uiUrl }),
+    ownerToken: hub.ownerToken,
+    version: pkg.version,
+    startedAt: new Date().toISOString(),
+  };
+  if (dataDir !== undefined) {
+    const owned = dataDir;
+    writeSession(owned, session);
+    // Also on a crash or process.exit(), so the next start isn't told a hub is running.
+    process.once("exit", () => removeSession(owned, process.pid));
+  }
+  const link = ownerLink(session);
   process.stdout.write(
     [
       "",
@@ -62,7 +103,7 @@ async function main(argv: readonly string[]): Promise<number> {
         : []),
       "",
       "  The link above contains your owner token. It changes every time Bullpen starts.",
-      "  Press Ctrl+C to stop.",
+      `  Lost it? Run "bullpen open"${command.memory ? " (not available with --memory)" : ""}. Press Ctrl+C to stop.`,
       "",
     ].join("\n"),
   );
@@ -74,6 +115,7 @@ async function main(argv: readonly string[]): Promise<number> {
       if (stopping) return;
       stopping = true;
       process.stdout.write("\n  Stopping…\n");
+      if (dataDir !== undefined) removeSession(dataDir, process.pid);
       hub.close().then(resolveShutdown, (error: unknown) => {
         console.error(error);
         resolveShutdown();
@@ -90,7 +132,7 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
-    if (error instanceof RunnerError) {
+    if (error instanceof RunnerError || error instanceof CliError) {
       process.stderr.write(`bullpen: ${error.message}\n`);
       process.exitCode = 1;
       return;

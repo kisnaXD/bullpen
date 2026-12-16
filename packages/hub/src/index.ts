@@ -1,5 +1,6 @@
 export { EventBus } from "./bus.ts";
 export { HubError } from "./errors.ts";
+export { exportRoom } from "./export.ts";
 export { type AppOptions, createApp } from "./http.ts";
 export {
   DEFAULT_PORT,

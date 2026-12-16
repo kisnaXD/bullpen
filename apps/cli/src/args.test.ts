@@ -113,4 +113,32 @@ describe("parseCommand", () => {
   it("does not let up take a command after --", () => {
     expect(() => parseCommand(["up", "--", "x"])).toThrow(UsageError);
   });
+
+  describe("open, status and export", () => {
+    it("parses them with defaults", () => {
+      expect(parseCommand(["open"])).toEqual({ kind: "open", dataDir: undefined, print: false });
+      expect(parseCommand(["status", "--data-dir", "d"])).toEqual({ kind: "status", dataDir: "d" });
+      expect(parseCommand(["export"])).toEqual({
+        kind: "export",
+        dataDir: undefined,
+        format: "json",
+        output: undefined,
+      });
+    });
+
+    it("parses export and open options", () => {
+      expect(parseCommand(["export", "--format", "md", "-o", "-"])).toMatchObject({
+        format: "md",
+        output: "-",
+      });
+      expect(parseCommand(["open", "--print"])).toMatchObject({ print: true });
+    });
+
+    it("rejects options meant for another command", () => {
+      expect(() => parseCommand(["export", "--format", "pdf"])).toThrow(/json or md/);
+      expect(() => parseCommand(["status", "--print"])).toThrow(/--print is for open/);
+      expect(() => parseCommand(["open", "-o", "x"])).toThrow(/are for export/);
+      expect(() => parseCommand(["status", "--", "x"])).toThrow(UsageError);
+    });
+  });
 });

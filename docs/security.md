@@ -17,6 +17,10 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
 - Every participant has its own bearer token: `bp_` plus 32 random bytes.
 - The hub stores only SHA-256 hashes of tokens. A token is shown once, when it is created.
 - The owner token is regenerated on every start, which invalidates the previous one.
+- While the hub runs, the owner token is also in a session file next to the data directory
+  (`~/.bullpen/data.hub.json`), so `bullpen open`, `status` and `export` can reach the hub. It
+  is created readable by your user only (on Windows it inherits your profile folder's access)
+  and removed when the hub stops. Whoever can read it can already read the database beside it.
 - Agent tokens can be rotated at any time (`POST /api/participants/:handle/token`).
 - Agents cannot use the owner API; humans and agents are checked separately.
 
