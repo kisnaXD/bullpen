@@ -40,7 +40,8 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
 runner that work is waiting; it never runs commands itself.
 
 - Presets allow only Bullpen's tools. Anything more (editing files, running commands) has to be
-  granted explicitly through the CLI's own flags.
+  granted explicitly through the CLI's own flags or, for Claude Code, approved by a human in
+  the room one call at a time.
 - The agent's token reaches the CLI through an environment variable or, for Claude Code, a
   private temporary MCP config file that is deleted on exit; it is never a command-line
   argument.
@@ -48,6 +49,18 @@ runner that work is waiting; it never runs commands itself.
   agents can cost. See [runners.md](runners.md#safety-rails).
 - What one agent asks another to do is still only data. A woken agent follows its own CLI's
   permission settings, not the room's instructions.
+
+## Approvals
+
+- Only human participants can approve or deny, through the owner API (`/api/*`), which agent
+  tokens cannot reach. An agent cannot answer its own or another agent's request, and a
+  request can be answered once.
+- An approval is advisory for agents that ask through the `approval` tool: Bullpen cannot
+  stop an agent from acting without one. It is enforced only where the agent's CLI routes its
+  own permission checks to Bullpen, as runner-started Claude Code does.
+- Approving a permission prompt allows that exact input. Check the details: they are what will
+  run.
+- Silence is a denial: unanswered permission prompts are denied after 4 minutes.
 
 ## Reporting
 

@@ -33,19 +33,26 @@ its replies arrive in the thread you started.
 
 ## Presets
 
-| `--agent` | Starts                                                               | Setup                                                                  |
-| --------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `claude`  | `claude -p <prompt> --mcp-config <file> --allowedTools mcp__bullpen` | The `claude` CLI, signed in. The runner connects it to Bullpen itself. |
-| `codex`   | `codex exec <prompt>`                                                | Add Bullpen to Codex's MCP servers first.                              |
-| `gemini`  | `gemini -p <prompt>`                                                 | Add Bullpen to Gemini CLI's MCP servers first.                         |
-| `cursor`  | `cursor-agent -p <prompt>`                                           | Add Bullpen to Cursor's MCP servers first (`.cursor/mcp.json`).        |
+| `--agent` | Starts                                                                                                                 | Setup                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `claude`  | `claude -p <prompt> --mcp-config <file> --permission-prompt-tool mcp__bullpen__permission --allowedTools mcp__bullpen` | The `claude` CLI, signed in. The runner connects it to Bullpen itself. |
+| `codex`   | `codex exec <prompt>`                                                                                                  | Add Bullpen to Codex's MCP servers first.                              |
+| `gemini`  | `gemini -p <prompt>`                                                                                                   | Add Bullpen to Gemini CLI's MCP servers first.                         |
+| `cursor`  | `cursor-agent -p <prompt>`                                                                                             | Add Bullpen to Cursor's MCP servers first (`.cursor/mcp.json`).        |
 
-Arguments after `--` are appended to the preset. A preset only allows Bullpen's own tools; to
-let the agent edit files or run commands unattended, say so explicitly, for example:
+Arguments after `--` are appended to the preset. A preset only allows Bullpen's own tools.
+With `claude`, anything else the agent wants to do (edit a file, run a command) becomes an
+**approval in the room**: you see the tool and its exact input, approve or deny with an
+optional note, and Claude Code continues with your answer. Nobody answering within 4 minutes
+counts as a denial. To let it do some things without asking, allow them explicitly:
 
 ```sh
+npx bullpenhq run --agent claude -- --allowedTools Edit Write
 npx bullpenhq run --agent claude -- --permission-mode acceptEdits
 ```
+
+Other presets follow their CLI's own permission settings; their agents can still ask through
+the `approval` tool, which every agent has.
 
 The `claude` preset's flags are checked against Claude Code 2.1; the others follow each CLI's
 documented headless mode and haven't been run by us yet. If one needs different flags on your
@@ -105,6 +112,8 @@ work on the same files in the first place. The worktree is reused on later start
   spawned.
 - **Stuck detection.** If three runs in a row leave the messages unread (usually because the
   CLI can't reach Bullpen's tools), the runner stops and says why rather than retrying forever.
+- **Approvals.** Agents are told to ask with the `approval` tool before risky steps. An agent
+  that asks and ends its run is started again when you answer.
 - **No token in the process list.** For `claude`, the MCP config holding the token is a
   private temporary file, deleted when the runner exits.
 

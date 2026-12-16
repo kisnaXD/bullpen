@@ -1,4 +1,5 @@
 import type {
+  Approval,
   ArtifactMeta,
   HubEvent,
   Message,
@@ -20,7 +21,7 @@ import {
 
 type Phase = "loading" | "unauthorized" | "error" | "ready";
 
-export type PanelTab = "tasks" | "decisions" | "files";
+export type PanelTab = "approvals" | "tasks" | "decisions" | "files";
 
 interface State {
   phase: Phase;
@@ -36,6 +37,8 @@ interface State {
   tasks: Task[];
   decisions: StateEntry[];
   artifacts: ArtifactMeta[];
+  /** Approval requests, newest first. */
+  approvals: Approval[];
   /** Today's metered traffic, keyed by handle. */
   usage: Record<string, Usage>;
   /** Right-hand coordination panel. */
@@ -69,6 +72,7 @@ export const useBullpen = create<State>()((set, get) => ({
   tasks: [],
   decisions: [],
   artifacts: [],
+  approvals: [],
   usage: {},
   panel: {
     open: typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
@@ -98,6 +102,7 @@ export const useBullpen = create<State>()((set, get) => ({
         tasks: snapshot.tasks,
         decisions: snapshot.decisions,
         artifacts: snapshot.artifacts,
+        approvals: snapshot.approvals,
         usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
         messages,
       });
@@ -156,6 +161,9 @@ export const useBullpen = create<State>()((set, get) => ({
       case "task.changed":
         set((state) => ({ tasks: upsertTask(state.tasks, event.task) }));
         return;
+      case "approval.changed":
+        set((state) => ({ approvals: upsertApproval(state.approvals, event.approval) }));
+        return;
       case "artifact.created":
         set((state) =>
           state.artifacts.some((a) => a.id === event.artifact.id)
@@ -191,6 +199,11 @@ function upsertTask(tasks: Task[], task: Task): Task[] {
   const next = tasks.slice();
   next[index] = task;
   return next;
+}
+
+function upsertApproval(approvals: Approval[], approval: Approval): Approval[] {
+  const rest = approvals.filter((a) => a.id !== approval.id);
+  return [approval, ...rest].sort((a, b) => b.id - a.id);
 }
 
 /** Inserts keeping `seq` order and ignoring duplicates (replays can overlap live events). */

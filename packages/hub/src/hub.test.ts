@@ -98,6 +98,7 @@ describe("MCP gateway", () => {
 
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+      "approval",
       "artifact",
       "get",
       "inbox",

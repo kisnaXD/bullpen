@@ -1,18 +1,23 @@
 // Zod-free helpers for references and path claims, shared by the hub and the browser.
 
-/** Something a message can point at: another message, a task or an artifact. */
+/** Something a message can point at: another message, a thread, a task, an artifact or an approval. */
 export type Ref =
   | { type: "message"; seq: number }
   | { type: "thread"; seq: number }
   | { type: "task"; id: number }
-  | { type: "artifact"; id: string };
+  | { type: "artifact"; id: string }
+  | { type: "approval"; id: number };
 
 const MESSAGE_REF = /^#?([1-9]\d{0,9})$/;
 const THREAD_REF = /^\^([1-9]\d{0,9})$/;
 const TASK_REF = /^task:([1-9]\d{0,9})$/;
 const ARTIFACT_REF = /^art:([0-9a-f]{4,64})$/;
+const APPROVAL_REF = /^approval:([1-9]\d{0,9})$/;
 
-/** Parses `142`, `#142`, `^140` (a thread), `task:3` or `art:9f3a1c2b`. Null for anything else. */
+/**
+ * Parses `142`, `#142`, `^140` (a thread), `task:3`, `art:9f3a1c2b` or `approval:2`. Null for
+ * anything else.
+ */
 export function parseRef(input: string): Ref | null {
   const text = input.trim().toLowerCase();
   const message = MESSAGE_REF.exec(text);
@@ -23,13 +28,16 @@ export function parseRef(input: string): Ref | null {
   if (task?.[1] !== undefined) return { type: "task", id: Number(task[1]) };
   const artifact = ARTIFACT_REF.exec(text);
   if (artifact?.[1] !== undefined) return { type: "artifact", id: artifact[1] };
+  const approval = APPROVAL_REF.exec(text);
+  if (approval?.[1] !== undefined) return { type: "approval", id: Number(approval[1]) };
   return null;
 }
 
-const REF_IN_TEXT = /(?<![\w:/#])(art:[0-9a-f]{4,64}|task:[1-9]\d{0,9})(?![\w-])/gi;
+const REF_IN_TEXT =
+  /(?<![\w:/#])(art:[0-9a-f]{4,64}|task:[1-9]\d{0,9}|approval:[1-9]\d{0,9})(?![\w-])/gi;
 
 /**
- * Finds task and artifact refs written in free text (`see art:9f3a1c2b`, `after task:3`), in
+ * Finds task, artifact and approval refs written in free text (`see art:9f3a1c2b`, `after task:3`), in
  * order of first appearance, without duplicates. Like @mentions, they become message refs.
  */
 export function extractRefs(text: string): string[] {
@@ -50,6 +58,8 @@ export function formatRef(ref: Ref): string {
       return `task:${ref.id}`;
     case "artifact":
       return `art:${ref.id}`;
+    case "approval":
+      return `approval:${ref.id}`;
   }
 }
 

@@ -1,6 +1,9 @@
 import {
+  type Approval,
+  ApprovalInput,
   ArtifactInput,
   estimateTokens,
+  formatApprovalLine,
   formatArtifactLine,
   formatInbox,
   formatMessageFull,
@@ -39,7 +42,12 @@ const INSTRUCTIONS = [
   "Coordinate with task() (claim before you change shared code), share long text with artifact()",
   "and cite art:id, and record settled choices with state(op:set) so nobody reopens them.",
   "When a thread you are in gets long, post kind:summary in it; get(^id) then starts from there.",
+  "Before anything risky or hard to undo (force push, deleting data, migrations, deploys, spending",
+  "money) ask a human with approval(op:request) and do it only once approved.",
 ].join(" ");
+
+/** The tool name runner-launched Claude Code is pointed at with `--permission-prompt-tool`. */
+export const PERMISSION_TOOL = "permission";
 
 export interface McpContext {
   store: RoomStore;
@@ -47,6 +55,11 @@ export interface McpContext {
   presence: PresenceTracker;
   identity: Identity;
   version: string;
+  /**
+   * Also expose the `permission` tool, which answers a CLI's own permission prompts by asking
+   * the room. Runners turn it on; other agents never see it, so their tool list stays short.
+   */
+  permissionTool?: boolean;
 }
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
@@ -224,6 +237,13 @@ export function createMcpServer(context: McpContext): McpServer {
             const { content, ...meta } = artifact;
             return `${formatArtifactLine(meta)} by ${meta.author}\n---\n${content}`;
           }
+          case "approval": {
+            const approval = await store.approvals.get(roomId, ref.id);
+            if (approval === null) throw new HubError("not_found", `No approval:${ref.id}.`);
+            const lines = [formatApprovalLine(approval), `by ${approval.requester}`];
+            if (approval.details) lines.push("---", approval.details);
+            return lines.join("\n");
+          }
         }
       }),
   );
@@ -325,7 +345,135 @@ export function createMcpServer(context: McpContext): McpServer {
       }),
   );
 
+  server.registerTool(
+    "approval",
+    {
+      description:
+        "Ask a human before a risky or irreversible action. The answer arrives in your inbox " +
+        "(or wait with wait_s). Do not go ahead until it is approved.",
+      inputSchema: ApprovalInput.shape,
+    },
+    (input, extra) =>
+      run(input, async () => {
+        presence.touch(me);
+        const waitMs = (input.wait_s ?? 0) * 1000;
+        if (input.op === "request") {
+          if (input.action === undefined) throw new HubError("invalid", "request needs an action.");
+          const { approval } = await store.approvals.request(roomId, me, {
+            action: input.action,
+            details: input.details,
+          });
+          if (waitMs === 0) return `${formatApprovalLine(approval)} · the answer comes to inbox`;
+          return describe(await waitFor(approval.id, waitMs, extra.signal));
+        }
+        if (input.id === undefined) throw new HubError("invalid", `${input.op} needs the id.`);
+        if (input.op === "withdraw") {
+          const { approval } = await store.approvals.withdraw(roomId, me, input.id, input.details);
+          return formatApprovalLine(approval);
+        }
+        return describe(await waitFor(input.id, waitMs, extra.signal));
+      }),
+  );
+
+  const waitFor = async (id: number, waitMs: number, signal: AbortSignal): Promise<Approval> => {
+    const release = presence.touch(me, { waiting: waitMs > 0 });
+    try {
+      const approval = await store.approvals.wait(roomId, id, waitMs, signal);
+      if (approval === null) throw new HubError("not_found", `No approval:${id}.`);
+      return approval;
+    } finally {
+      release();
+    }
+  };
+
+  if (context.permissionTool === true) {
+    server.registerTool(
+      PERMISSION_TOOL,
+      {
+        description:
+          "Answers the CLI's permission prompts by asking a human in Bullpen. Called by the CLI, " +
+          "not by you.",
+        inputSchema: {
+          tool_name: z.string().min(1).max(200),
+          input: z.record(z.string(), z.unknown()).default({}),
+          tool_use_id: z.string().max(200).optional(),
+        },
+      },
+      ({ tool_name: toolName, input }, extra) =>
+        run({ tool_name: toolName }, async () => {
+          presence.touch(me);
+          const { approval } = await store.approvals.request(roomId, me, {
+            action: describeToolCall(toolName, input),
+            details: toolCallDetails(toolName, input),
+          });
+          const answer = await store.approvals.wait(
+            roomId,
+            approval.id,
+            LIMITS.permissionWaitSeconds * 1000,
+            extra.signal,
+          );
+          if (answer?.status === "approved") {
+            return JSON.stringify({ behavior: "allow", updatedInput: input });
+          }
+          if (answer?.status === "denied") {
+            const note = answer.note !== null ? `: ${answer.note}` : ".";
+            return JSON.stringify({
+              behavior: "deny",
+              message: `@${answer.decidedBy} denied this in Bullpen${note}`,
+            });
+          }
+          // Nobody answered (or the CLI gave up): withdraw, so the card does not linger as
+          // something a human can still approve, and tell the agent how to continue.
+          if (answer?.status === "pending") {
+            await store.approvals
+              .withdraw(roomId, me, approval.id, "no answer in time; the tool call was denied")
+              .catch((error: unknown) => {
+                if (!(error instanceof HubError)) throw error;
+              });
+          }
+          return JSON.stringify({
+            behavior: "deny",
+            message:
+              `No human answered approval:${approval.id} within ${LIMITS.permissionWaitSeconds / 60} ` +
+              "minutes. Ask with approval(op:request), say what you are waiting for, and end your " +
+              "turn; you will be started again when they answer.",
+          });
+        }),
+    );
+  }
+
   return server;
+}
+
+function describe(approval: Approval): string {
+  const line = formatApprovalLine(approval);
+  if (approval.status === "pending") return `${line} · still waiting; the answer comes to inbox`;
+  if (approval.status === "approved") return `${line} · go ahead`;
+  return `${line} · do not go ahead`;
+}
+
+/** One line for an approval card: `Bash: git push --force origin main`. */
+export function describeToolCall(toolName: string, input: Record<string, unknown>): string {
+  const pick = (key: string): string | null =>
+    typeof input[key] === "string" ? (input[key] as string) : null;
+  const subject =
+    pick("command") ?? pick("file_path") ?? pick("path") ?? pick("url") ?? pick("pattern");
+  const line = subject !== null ? `${toolName}: ${subject}` : toolName;
+  const flat = line.replace(/\s+/g, " ").trim();
+  const max = LIMITS.approvalActionMaxChars;
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** The tool's full input as a fenced JSON block, clipped to fit an approval's details. */
+function toolCallDetails(toolName: string, input: Record<string, unknown>): string {
+  const json = JSON.stringify(input, null, 2);
+  // A fence longer than any backtick run inside, so the input cannot close it early.
+  const longest = Math.max(0, ...(json.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  const head = `${toolName} wants to run with:\n\n${fence}json\n`;
+  const tail = `\n${fence}`;
+  const room = LIMITS.approvalDetailsMaxChars - head.length - tail.length;
+  return `${head}${json.length <= room ? json : `${json.slice(0, room - 1)}…`}${tail}`;
 }
 
 function requireTo(to: string | undefined): string {

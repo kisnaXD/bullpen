@@ -20,6 +20,9 @@ export interface Preset {
   build(context: PresetContext): AgentCommand;
 }
 
+/** Bullpen's `permission` tool as Claude Code names it: mcp__<server>__<tool>. */
+export const CLAUDE_PERMISSION_TOOL = "mcp__bullpen__permission";
+
 /** Placeholder for the wake-up prompt in a custom command's arguments. */
 export const PROMPT_PLACEHOLDER = "{prompt}";
 
@@ -30,14 +33,19 @@ export const PRESETS: readonly Preset[] = [
     writesMcpConfig: true,
     setup:
       "Needs the `claude` CLI, signed in. The runner passes Bullpen as an MCP server itself and " +
-      "allows its tools; allow anything else (edits, shell) with extra arguments after --.",
+      "allows its tools. Anything else (edits, shell) asks you in the room as an approval; " +
+      "pre-allow tools with extra arguments after --, e.g. -- --allowedTools Edit.",
     build: ({ prompt, mcpConfigPath }) => ({
       file: "claude",
       // The prompt is positional and goes first: --mcp-config and --allowedTools take lists.
+      // Permission prompts go to Bullpen's `permission` tool, so a human answers them in the
+      // room instead of the CLI denying them for lack of a terminal.
       args: [
         "-p",
         prompt,
-        ...(mcpConfigPath === null ? [] : ["--mcp-config", mcpConfigPath]),
+        ...(mcpConfigPath === null
+          ? []
+          : ["--mcp-config", mcpConfigPath, "--permission-prompt-tool", CLAUDE_PERMISSION_TOOL]),
         "--allowedTools",
         "mcp__bullpen",
       ],
@@ -95,6 +103,7 @@ export function defaultPrompt(handle: string): string {
     "Use the bullpen MCP tools: call join for the room's context, then inbox.",
     "Do what the messages ask when it is yours to do, and reply with post in the same thread.",
     "Share long output as an artifact and keep task status current with the task tool.",
+    "Before anything risky or hard to undo, ask with the approval tool and wait for the answer.",
     "When your inbox is empty, finish. Do not wait for more messages; you will be started again.",
   ].join(" ");
 }

@@ -11,6 +11,7 @@ import {
   type ThreadView,
 } from "@bullpenhq/protocol";
 import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { ApprovalStore } from "./approvals.ts";
 import { ArtifactStore } from "./artifacts.ts";
 import type { EventBus } from "./bus.ts";
 import { DecisionStore } from "./decisions.ts";
@@ -45,13 +46,14 @@ export interface NewParticipant {
 
 /**
  * All reads and writes of room state. Publishes events on the bus after each commit. Tasks,
- * artifacts and decisions live in their own stores, reachable from here.
+ * artifacts, decisions, approvals and usage live in their own stores, reachable from here.
  */
 export class RoomStore {
   readonly tasks: TaskStore;
   readonly artifacts: ArtifactStore;
   readonly decisions: DecisionStore;
   readonly usage: UsageStore;
+  readonly approvals: ApprovalStore;
 
   constructor(
     private readonly db: Database,
@@ -61,6 +63,7 @@ export class RoomStore {
     this.artifacts = new ArtifactStore(db, bus);
     this.decisions = new DecisionStore(db, bus);
     this.usage = new UsageStore(db, bus);
+    this.approvals = new ApprovalStore(db, bus);
   }
 
   async ensureRoom(id: string, name: string): Promise<Room> {

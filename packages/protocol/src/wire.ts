@@ -1,5 +1,13 @@
 import { LIMITS } from "./constants.ts";
-import type { ArtifactMeta, Message, Participant, StateEntry, Task, Usage } from "./schemas.ts";
+import type {
+  Approval,
+  ArtifactMeta,
+  Message,
+  Participant,
+  StateEntry,
+  Task,
+  Usage,
+} from "./schemas.ts";
 
 /**
  * The compact, line-oriented format agents read. Every token here is paid for by every
@@ -131,6 +139,17 @@ export function formatTaskFull(task: Task, now: Date = new Date()): string {
 export function formatTaskList(tasks: readonly Task[]): string {
   if (tasks.length === 0) return "∅ no tasks";
   return tasks.map(formatTaskLine).join("\n");
+}
+
+/**
+ * One line per approval, with the human's note when there is one:
+ *
+ *   approval:2 approved@owner: force-push main ^31 — only after CI is green
+ */
+export function formatApprovalLine(approval: Approval): string {
+  const who = approval.decidedBy !== null ? `@${approval.decidedBy}` : "";
+  const note = approval.note !== null ? ` — ${approval.note.replace(/\s+/g, " ")}` : "";
+  return `approval:${approval.id} ${approval.status}${who}: ${approval.action} ^${approval.thread}${note}`;
 }
 
 /** `art:9f3a1c2b04de auth-plan.md (42 lines, 1.8 KB)` */

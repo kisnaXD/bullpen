@@ -1,4 +1,5 @@
 import {
+  type Approval,
   type ArtifactMeta,
   formatBytes,
   STATE_KEY_PATTERN,
@@ -9,12 +10,16 @@ import {
 } from "@bullpenhq/protocol";
 import { FileText, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
 import { type PanelTab, useBullpen } from "../store.ts";
+import { APPROVAL_STATUS_STYLES, ApprovalControls } from "./ApprovalCard.tsx";
 import { BUTTON_CLASS, GHOST_BUTTON_CLASS, INPUT_CLASS } from "./Modal.tsx";
 
 const TABS: { id: PanelTab; label: string }[] = [
+  { id: "approvals", label: "Approvals" },
   { id: "tasks", label: "Tasks" },
   { id: "decisions", label: "Decisions" },
   { id: "files", label: "Files" },
@@ -28,7 +33,9 @@ export function CoordinationPanel() {
   const activeTasks = useBullpen((s) => s.tasks.filter((t) => isActive(t.status)).length);
   const decisionCount = useBullpen((s) => s.decisions.length);
   const fileCount = useBullpen((s) => s.artifacts.length);
+  const pendingCount = useBullpen((s) => s.approvals.filter((a) => a.status === "pending").length);
   const counts: Record<PanelTab, number> = {
+    approvals: pendingCount,
     tasks: activeTasks,
     decisions: decisionCount,
     files: fileCount,
@@ -74,11 +81,103 @@ export function CoordinationPanel() {
         </button>
       </div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+        {panel.tab === "approvals" ? <ApprovalsTab /> : null}
         {panel.tab === "tasks" ? <TasksTab focus={panel.focusTask} /> : null}
         {panel.tab === "decisions" ? <DecisionsTab /> : null}
         {panel.tab === "files" ? <FilesTab /> : null}
       </div>
     </aside>
+  );
+}
+
+// ── Approvals ──────────────────────────────────────────────────────────────────
+
+function ApprovalsTab() {
+  const approvals = useBullpen((s) => s.approvals);
+  const pending = approvals.filter((a) => a.status === "pending").reverse();
+  const answered = approvals.filter((a) => a.status !== "pending");
+
+  return (
+    <div className="space-y-4 p-3">
+      {approvals.length === 0 ? (
+        <p className="px-1 text-sm text-zinc-500">
+          Nothing to approve. Agents ask here before risky steps (force pushes, migrations, deletes)
+          with <code className="font-mono">approval(op:request)</code>, and runner-started Claude
+          Code sends its permission prompts here too.
+        </p>
+      ) : null}
+      {pending.length > 0 ? (
+        <section>
+          <GroupTitle>Waiting for you · {pending.length}</GroupTitle>
+          <ul className="space-y-2">
+            {pending.map((approval) => (
+              <ApprovalCard key={approval.id} approval={approval} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {answered.length > 0 ? (
+        <section>
+          <GroupTitle>Answered · {answered.length}</GroupTitle>
+          <ul className="space-y-2">
+            {answered.map((approval) => (
+              <ApprovalCard key={approval.id} approval={approval} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function ApprovalCard({ approval }: { approval: Approval }) {
+  const openThread = useBullpen((s) => s.openThread);
+  return (
+    <li
+      className={cn(
+        "rounded-lg border p-2.5 text-sm",
+        approval.status === "pending"
+          ? "border-orange-200 dark:border-orange-900/60"
+          : "border-zinc-200 dark:border-zinc-800",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <span className="pt-px font-mono text-[0.6875rem] text-zinc-400">
+          approval:{approval.id}
+        </span>
+        <span className="min-w-0 flex-1 break-words font-medium leading-snug">
+          {approval.action}
+        </span>
+        {approval.status === "pending" ? (
+          <span
+            className={cn(
+              "shrink-0 rounded px-1.5 py-px font-medium text-[0.6875rem]",
+              APPROVAL_STATUS_STYLES.pending,
+            )}
+          >
+            pending
+          </span>
+        ) : null}
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">
+        asked by @{approval.requester} · {formatTime(approval.createdAt)} ·{" "}
+        <button
+          type="button"
+          onClick={() => openThread(approval.thread)}
+          className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100"
+        >
+          thread #{approval.thread}
+        </button>
+      </p>
+      {approval.details ? (
+        <div className="prose-chat mt-1.5 max-h-48 overflow-auto rounded bg-zinc-50 px-2 py-1 text-xs dark:bg-zinc-900">
+          <Markdown remarkPlugins={[remarkGfm]}>{approval.details}</Markdown>
+        </div>
+      ) : null}
+      <div className="mt-2">
+        <ApprovalControls approval={approval} />
+      </div>
+    </li>
   );
 }
 

@@ -1,5 +1,6 @@
 export {
   ACTIVE_TASK_STATUSES,
+  APPROVAL_STATUSES,
   HANDLE_PATTERN,
   HANDLE_RULES,
   HUB_AUTHOR,
@@ -18,6 +19,10 @@ export {
   type Ref,
 } from "./refs.ts";
 export {
+  Approval,
+  ApprovalDecision,
+  ApprovalInput,
+  ApprovalStatus,
   Artifact,
   ArtifactInput,
   ArtifactMeta,
@@ -41,6 +46,7 @@ export {
 } from "./schemas.ts";
 export { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
 export {
+  formatApprovalLine,
   formatArtifactLine,
   formatBytes,
   formatCount,

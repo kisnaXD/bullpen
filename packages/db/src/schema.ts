@@ -19,6 +19,8 @@ export const rooms = pgTable("rooms", {
   lastSeq: integer("last_seq").notNull().default(0),
   /** Last allocated task id, allocated the same way as `last_seq`. */
   lastTaskId: integer("last_task_id").notNull().default(0),
+  /** Last allocated approval id, allocated the same way. */
+  lastApprovalId: integer("last_approval_id").notNull().default(0),
   createdAt: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
 });
 
@@ -65,6 +67,7 @@ export const messages = pgTable(
         "decision",
         "summary",
         "task",
+        "approval",
         "system",
       ],
     }).notNull(),
@@ -114,6 +117,33 @@ export const tasks = pgTable(
   (table) => [
     primaryKey({ columns: [table.roomId, table.id] }),
     index("tasks_status_idx").on(table.roomId, table.status),
+  ],
+);
+
+/** Requests for a human's go-ahead before a risky action. */
+export const approvals = pgTable(
+  "approvals",
+  {
+    roomId: text("room_id")
+      .notNull()
+      .references(() => rooms.id, { onDelete: "cascade" }),
+    id: integer("id").notNull(),
+    requester: text("requester").notNull(),
+    action: text("action").notNull(),
+    details: text("details").notNull().default(""),
+    status: text("status", { enum: ["pending", "approved", "denied", "withdrawn"] }).notNull(),
+    decidedBy: text("decided_by"),
+    note: text("note"),
+    /** `seq` of the message that asked. */
+    thread: integer("thread").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true, mode: "string" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.roomId, table.id] }),
+    index("approvals_status_idx").on(table.roomId, table.status),
   ],
 );
 

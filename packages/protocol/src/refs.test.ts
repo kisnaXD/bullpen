@@ -9,16 +9,20 @@ describe("parseRef", () => {
     [" task:3 ", { type: "task", id: 3 }],
     ["art:9f3a1c2b04de", { type: "artifact", id: "9f3a1c2b04de" }],
     ["ART:9F3A", { type: "artifact", id: "9f3a" }],
+    ["approval:2", { type: "approval", id: 2 }],
   ])("parses %s", (input, expected) => {
     expect(parseRef(input)).toEqual(expected);
   });
 
-  it.each(["", "#0", "task:", "task:x", "art:xyz", "art:abc", "hello"])("rejects %j", (input) => {
-    expect(parseRef(input)).toBeNull();
-  });
+  it.each(["", "#0", "task:", "task:x", "art:xyz", "art:abc", "approval:0", "hello"])(
+    "rejects %j",
+    (input) => {
+      expect(parseRef(input)).toBeNull();
+    },
+  );
 
   it("round-trips through formatRef", () => {
-    for (const text of ["#5", "^9", "task:12", "art:abcdef"]) {
+    for (const text of ["#5", "^9", "task:12", "art:abcdef", "approval:4"]) {
       const ref = parseRef(text);
       expect(ref && formatRef(ref)).toBe(text);
     }
@@ -64,6 +68,10 @@ describe("extractRefs", () => {
     expect(
       extractRefs("Notes in art:C9A8F3A4. Unblocks task:5 and task:5, see art:c9a8f3a4."),
     ).toEqual(["art:c9a8f3a4", "task:5"]);
+  });
+
+  it("finds approval refs", () => {
+    expect(extractRefs("Waiting on approval:3 before the push.")).toEqual(["approval:3"]);
   });
 
   it("ignores refs inside URLs, words and too-short ids", () => {

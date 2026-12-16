@@ -1,4 +1,11 @@
-import { KeyRound, ListChecks, LoaderCircle, Pencil, TriangleAlert } from "lucide-react";
+import {
+  KeyRound,
+  ListChecks,
+  LoaderCircle,
+  Pencil,
+  ShieldAlert,
+  TriangleAlert,
+} from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { useBullpen } from "../store.ts";
@@ -91,6 +98,10 @@ function RoomHeader() {
       s.tasks.filter((t) => t.status === "open" || t.status === "claimed" || t.status === "blocked")
         .length,
   );
+  const pendingApprovals = useBullpen(
+    (s) => s.approvals.filter((a) => a.status === "pending").length,
+  );
+  const showPanel = useBullpen((s) => s.showPanel);
   const [editing, setEditing] = useState(false);
 
   return (
@@ -111,6 +122,16 @@ function RoomHeader() {
             <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
           </span>
         ) : null}
+        {pendingApprovals > 0 ? (
+          <button
+            type="button"
+            onClick={() => showPanel("approvals")}
+            className="flex items-center gap-1.5 rounded-full bg-orange-100 px-2.5 py-0.5 font-medium text-orange-800 text-xs hover:bg-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:hover:bg-orange-900"
+          >
+            <ShieldAlert className="size-3.5" aria-hidden />
+            {pendingApprovals} waiting for approval
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={togglePanel}
@@ -119,7 +140,7 @@ function RoomHeader() {
             "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
             panelOpen && "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
           )}
-          title="Tasks, decisions and files"
+          title="Approvals, tasks, decisions and files"
         >
           <ListChecks className="size-4" aria-hidden />
           <span className="hidden sm:inline">Board</span>

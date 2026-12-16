@@ -1,4 +1,5 @@
 import type {
+  Approval,
   Artifact,
   ArtifactMeta,
   HubEvent,
@@ -49,6 +50,8 @@ export interface RoomSnapshot {
   artifacts: ArtifactMeta[];
   /** Today's (UTC) metered Bullpen traffic per agent. */
   usage: Usage[];
+  /** The latest approval requests, any status, newest first. */
+  approvals: Approval[];
   version: string;
 }
 
@@ -130,6 +133,11 @@ export function createApi(token: string) {
       }).then((r) => r.entry),
     unsetDecision: (key: string) =>
       request<void>(`/api/state/${encodeURIComponent(key)}`, { method: "DELETE" }),
+    decideApproval: (id: number, decision: "approve" | "deny", note?: string) =>
+      request<{ approval: Approval }>(`/api/approvals/${id}`, {
+        method: "POST",
+        body: JSON.stringify({ decision, ...(note !== undefined && note !== "" && { note }) }),
+      }).then((r) => r.approval),
     events: (options: EventStreamOptions) => streamEvents(token, options),
   };
 }

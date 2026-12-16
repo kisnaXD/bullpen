@@ -210,7 +210,7 @@ export class Runner {
 
   /**
    * Writes the MCP config for presets that take one: a private temporary file, so the token
-   * never appears in the process list.
+   * never appears in the process list. Its URL turns on the hub's `permission` tool.
    */
   #mcpConfigPath(): string | null {
     const command = this.#options.command;
@@ -225,7 +225,7 @@ export class Runner {
         mcpServers: {
           bullpen: {
             type: "http",
-            url: this.#options.hub.mcpUrl,
+            url: withPermissionTool(this.#options.hub.mcpUrl),
             headers: { Authorization: `Bearer ${this.#options.token}` },
           },
         },
@@ -278,4 +278,11 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
     }
     signal.addEventListener("abort", done, { once: true });
   });
+}
+
+/** The MCP URL with `permissions=1`, which makes the hub expose its `permission` tool. */
+function withPermissionTool(mcpUrl: string): string {
+  const url = new URL(mcpUrl);
+  url.searchParams.set("permissions", "1");
+  return url.toString();
 }

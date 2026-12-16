@@ -1,4 +1,5 @@
 import {
+  ApprovalDecision,
   ArtifactInput,
   Handle,
   type HubEvent,
@@ -118,7 +119,9 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.all("/mcp", async (c) => {
     const identity = await authenticate(c);
     if (identity === null) return unauthorized(c);
-    const server = createMcpServer({ store, bus, presence, identity, version });
+    // Runners add `?permissions=1` so the agent's CLI can route its permission prompts here.
+    const permissionTool = c.req.query("permissions") === "1";
+    const server = createMcpServer({ store, bus, presence, identity, version, permissionTool });
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await server.connect(transport);
     try {
@@ -205,13 +208,14 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.get("/api/room", async (c) => {
-    const [room, participants, tasks, decisions, artifacts, usage] = await Promise.all([
+    const [room, participants, tasks, decisions, artifacts, usage, approvals] = await Promise.all([
       store.getRoom(roomId),
       store.listParticipants(roomId),
       store.tasks.list(roomId, { all: true, limit: 200 }),
       store.decisions.list(roomId),
       store.artifacts.list(roomId),
       store.usage.listDay(roomId),
+      store.approvals.list(roomId, { all: true }),
     ]);
     return c.json({
       room,
@@ -222,6 +226,7 @@ export function createApp(options: AppOptions): Hono<Env> {
       decisions,
       artifacts,
       usage,
+      approvals,
       version,
     });
   });
@@ -319,6 +324,18 @@ export function createApp(options: AppOptions): Hono<Env> {
     }
   });
 
+  app.get("/api/approvals", async (c) => {
+    const all = c.req.query("all") === "1";
+    return c.json({ approvals: await store.approvals.list(roomId, { all }) });
+  });
+
+  app.post("/api/approvals/:id", async (c) => {
+    const id = TaskId.parse(c.req.param("id"));
+    const { decision, note } = ApprovalDecision.parse(await c.req.json());
+    const me = c.get("identity").participant.handle;
+    return c.json(await store.approvals.decide(roomId, me, id, decision, note));
+  });
+
   app.get("/api/artifacts", async (c) => c.json({ artifacts: await store.artifacts.list(roomId) }));
 
   app.post("/api/artifacts", async (c) => {
@@ -411,6 +428,16 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   // ── Web UI ───────────────────────────────────────────────────────────────────
   if (options.webRoot !== undefined) {
+    // Built assets have content hashes in their names, so they never change; index.html must
+    // be revalidated, or a browser keeps loading the previous version's bundle after an upgrade.
+    app.use("/*", async (c, next) => {
+      await next();
+      if (c.res.headers.get("content-type")?.startsWith("text/html")) {
+        c.header("Cache-Control", "no-cache");
+      } else if (c.req.path.startsWith("/assets/")) {
+        c.header("Cache-Control", "public, max-age=31536000, immutable");
+      }
+    });
     app.use("/*", serveStatic({ root: options.webRoot }));
     // Single-page app: unknown paths render index.html and the client router takes over.
     app.get("*", serveStatic({ root: options.webRoot, path: "index.html" }));
@@ -425,6 +452,8 @@ function roomOf(event: HubEvent): string {
       return event.message.roomId;
     case "task.changed":
       return event.task.roomId;
+    case "approval.changed":
+      return event.approval.roomId;
     case "artifact.created":
       return event.artifact.roomId;
     default:

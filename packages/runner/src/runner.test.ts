@@ -198,7 +198,7 @@ describe("Runner", () => {
       mcpServers: {
         bullpen: {
           type: "http",
-          url: "http://hub.test/mcp",
+          url: "http://hub.test/mcp?permissions=1",
           headers: { Authorization: "Bearer bp_secret" },
         },
       },
@@ -220,6 +220,8 @@ describe("buildCommand", () => {
         "read your inbox",
         "--mcp-config",
         "/tmp/mcp.json",
+        "--permission-prompt-tool",
+        "mcp__bullpen__permission",
         "--allowedTools",
         "mcp__bullpen",
         "--permission-mode",

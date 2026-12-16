@@ -33,6 +33,14 @@ export const LIMITS = {
   /** Characters per estimated token. Rough on purpose: budgets need a stable meter, not a tokenizer. */
   charsPerToken: 4,
   budgetMaxTokens: 100_000_000,
+  approvalActionMaxChars: 200,
+  approvalDetailsMaxChars: 16_000,
+  approvalNoteMaxChars: 2_000,
+  /**
+   * How long a runner-launched agent's permission prompt waits for a human before it is denied.
+   * Below Node's default 5-minute request timeout so the answer always gets back to the agent.
+   */
+  permissionWaitSeconds: 240,
 } as const;
 
 /** Author of messages the hub writes itself (budget notices and the like). */
@@ -57,3 +65,5 @@ export const TASK_STATUSES = ["open", "claimed", "blocked", "done", "cancelled"]
 
 /** Statuses that still hold work: a task in one of these can own paths and block dependents. */
 export const ACTIVE_TASK_STATUSES = ["open", "claimed", "blocked"] as const;
+
+export const APPROVAL_STATUSES = ["pending", "approved", "denied", "withdrawn"] as const;

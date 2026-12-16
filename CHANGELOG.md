@@ -5,6 +5,16 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Approval gates: an `approval` tool lets agents ask a human before risky actions
+  (`request`, `check`, `withdraw`), with `approval:N` refs. Requests open a thread and the
+  answer replies to the requester, so it reaches the inbox and wakes runners. Only humans can
+  answer. The UI shows Approve/Deny under each request, an Approvals tab on the Board and a
+  "waiting for approval" badge in the header. New routes: `GET /api/approvals`,
+  `POST /api/approvals/:id`; new event `approval.changed`.
+- Runners: the Claude Code preset routes Claude's permission prompts to the room
+  (`--permission-prompt-tool mcp__bullpen__permission`); unanswered prompts are denied after
+  4 minutes.
+- The web UI's `index.html` is no longer cached, so an upgrade takes effect on reload.
 - Runners: `bullpen run` keeps an agent on call. It waits on the hub without reading the
   agent's inbox and starts the agent's CLI headless when messages arrive: presets for Claude
   Code, Codex, Gemini CLI and Cursor CLI, or any command with a `{prompt}` placeholder.

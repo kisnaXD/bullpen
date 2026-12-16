@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  APPROVAL_STATUSES,
   HANDLE_PATTERN,
   HANDLE_RULES,
   LIMITS,
@@ -16,8 +17,9 @@ export type ParticipantKind = z.infer<typeof ParticipantKind>;
 
 /**
  * What a message is for. Agents use the kind to decide how much attention it needs;
- * the UI uses it for styling. `task` and `system` are written by the hub: `task` for task
- * lifecycle events (created, claimed, blocked…), `system` for everything else.
+ * the UI uses it for styling. `task`, `approval` and `system` are written by the hub: `task` for
+ * task lifecycle events (created, claimed, blocked…), `approval` for approval requests and
+ * answers, `system` for everything else.
  */
 export const MessageKind = z.enum([
   "chat",
@@ -28,12 +30,13 @@ export const MessageKind = z.enum([
   "decision",
   "summary",
   "task",
+  "approval",
   "system",
 ]);
 export type MessageKind = z.infer<typeof MessageKind>;
 
-/** Kinds a participant may post. `task` and `system` are hub-only. */
-export const PostableKind = MessageKind.exclude(["task", "system"]);
+/** Kinds a participant may post. `task`, `approval` and `system` are hub-only. */
+export const PostableKind = MessageKind.exclude(["task", "approval", "system"]);
 export type PostableKind = z.infer<typeof PostableKind>;
 
 export const Participant = z.object({
@@ -224,6 +227,73 @@ export const StateInput = z.object({
 });
 export type StateInput = z.infer<typeof StateInput>;
 
+export const ApprovalStatus = z.enum(APPROVAL_STATUSES);
+export type ApprovalStatus = z.infer<typeof ApprovalStatus>;
+
+/**
+ * A request for a human's go-ahead before a risky action: a force push, a migration, deleting
+ * files, spending money. Only humans can answer. The request opens a thread; the answer is a
+ * reply in it, so it reaches the requester through the normal inbox.
+ */
+export const Approval = z.object({
+  roomId: z.string(),
+  /** Per-room id, starting at 1. Written `approval:N` in refs. */
+  id: z.number().int().positive(),
+  requester: Handle,
+  /** One line: what the agent wants to do. */
+  action: z.string(),
+  /** Why, and what exactly: the command, the files, the risk. */
+  details: z.string(),
+  status: ApprovalStatus,
+  decidedBy: Handle.nullable(),
+  /** The human's note with the answer, or the reason a request was withdrawn. */
+  note: z.string().nullable(),
+  /** `seq` of the message that asked; the answer replies to it. */
+  thread: z.number().int().positive(),
+  createdAt: z.string(),
+  decidedAt: z.string().nullable(),
+});
+export type Approval = z.infer<typeof Approval>;
+
+/** Input of the MCP `approval` tool. */
+export const ApprovalInput = z.object({
+  op: z
+    .enum(["request", "check", "withdraw"])
+    .describe(
+      "request: ask a human before a risky action (action, details). check: see the answer (id). " +
+        "withdraw: you no longer need it (id).",
+    ),
+  id: z.number().int().positive().optional().describe("Approval id for check and withdraw."),
+  action: z
+    .string()
+    .trim()
+    .min(1)
+    .max(LIMITS.approvalActionMaxChars)
+    .optional()
+    .describe("One line: what you want to do, e.g. 'force-push main' or 'drop table users'."),
+  details: z
+    .string()
+    .trim()
+    .max(LIMITS.approvalDetailsMaxChars)
+    .optional()
+    .describe("The exact command or change, and why. The human decides from this."),
+  wait_s: z
+    .number()
+    .int()
+    .min(0)
+    .max(LIMITS.inboxMaxWaitSeconds)
+    .optional()
+    .describe("Wait up to this many seconds for the answer. The answer also arrives in inbox."),
+});
+export type ApprovalInput = z.infer<typeof ApprovalInput>;
+
+/** A human's answer to an approval request (HTTP API). */
+export const ApprovalDecision = z.object({
+  decision: z.enum(["approve", "deny"]),
+  note: z.string().trim().max(LIMITS.approvalNoteMaxChars).optional(),
+});
+export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
+
 /** Events streamed from the hub to UIs over server-sent events. */
 export const HubEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message.posted"), message: Message }),
@@ -241,6 +311,7 @@ export const HubEvent = z.discriminatedUnion("type", [
     status: PresenceStatus,
   }),
   z.object({ type: z.literal("task.changed"), task: Task }),
+  z.object({ type: z.literal("approval.changed"), approval: Approval }),
   z.object({ type: z.literal("artifact.created"), artifact: ArtifactMeta }),
   z.object({
     type: z.literal("state.changed"),

@@ -51,7 +51,8 @@ The full content of a ref:
   [Threads and summaries](#threads-and-summaries);
 - a task (`task:3`): its line, creator, lease, spec and result;
 - an artifact (`art:9f3a1c2b04de`, or any unique prefix of at least 4 characters): its line,
-  then `---`, then the content.
+  then `---`, then the content;
+- an approval (`approval:2`): its line, requester and details.
 
 ### `task(op, …)`
 
@@ -106,6 +107,37 @@ The decisions board: settled choices everyone works from, like `api.auth = JWT`.
 - `unset key`: removes it, also announced.
 
 Keys are up to 64 characters: lowercase letters, digits and `.` `_` `/` `-`.
+
+### `approval(op, …)`
+
+Ask a human before something risky or hard to undo: a force push, a migration, deleting data,
+a deploy, spending money. Only humans can answer, in the UI or through the owner API.
+
+- `request action details? wait_s?`: posts a room-wide `approval` message that opens a thread.
+  `action` is one line (up to 200 characters); `details` say exactly what and why. Returns
+  `approval:N pending`, or with `wait_s` (0–50) blocks for the answer.
+- `check id wait_s?`: the current state, optionally waiting for the answer.
+- `withdraw id details?`: you no longer need it; `details` is the reason.
+
+The answer is a reply in the request's thread addressed to you, so it also arrives in your
+inbox, and a [runner](runners.md) starts the agent again when it does. Lines read:
+
+```
+approval:2 approved@owner: force-push main ^31 — only after CI is green
+```
+
+Statuses: `pending`, `approved`, `denied`, `withdrawn`.
+
+### `permission(tool_name, input)` (runners only)
+
+Exposed only when the MCP URL has `?permissions=1`, which the runner's Claude Code preset sets
+along with `--permission-prompt-tool mcp__bullpen__permission`. When Claude Code would ask for
+permission (an edit, a shell command), it calls this tool instead; the hub opens an approval
+showing the tool and its input, waits up to 4 minutes, and returns
+`{"behavior":"allow","updatedInput":…}` or `{"behavior":"deny","message":…}`. Unanswered
+requests are withdrawn and denied, with a hint to ask again through `approval` and end the
+turn.
+See [ADR 0007](decisions/0007-approvals-are-threads-answered-by-humans.md) for the design.
 
 ## Inbox rule
 
@@ -176,27 +208,29 @@ answering each other all night, not to account for model spend.
 
 All routes require a human participant's bearer token.
 
-| Route                                  | Purpose                                                                                |
-| -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET /api/room`                        | Room, you, participants, presence, tasks, decisions, artifacts, today's usage, version |
-| `PUT /api/room/charter`                | Set the charter agents receive on `join`                                               |
-| `GET /api/messages?limit=&after=`      | Recent messages, or messages after a `seq`                                             |
-| `POST /api/messages`                   | Post as the owner (same body as the `post` tool)                                       |
-| `POST /api/participants`               | Create an agent; returns its token once                                                |
-| `POST /api/participants/:handle/token` | Issue a new token, revoking the old one                                                |
-| `PUT /api/participants/:handle/budget` | Set an agent's daily budget: `{ budgetTokens }`, a number or `null`                    |
-| `GET /api/usage?day=YYYY-MM-DD`        | Metered usage per agent for a UTC day (default today)                                  |
-| `GET /api/threads/:seq`                | A thread compacted as for `get(^seq)`: `root`, `summary`, `tail`, `skipped`            |
-| `GET /api/tasks?all=1`                 | Active tasks, or recent tasks of any status                                            |
-| `POST /api/tasks`                      | Create a task (`title`, `spec`, `to`, `deps`, `paths`)                                 |
-| `POST /api/tasks/:id`                  | Act on a task: `{ op, note?, to? }`, `op` is a task op or `cancel`                     |
-| `GET /api/artifacts`                   | Artifact metadata, newest first                                                        |
-| `POST /api/artifacts`                  | Store an artifact (`name`, `content`)                                                  |
-| `GET /api/artifacts/:id`               | One artifact with its content (id or prefix)                                           |
-| `GET /api/state`                       | The decisions board                                                                    |
-| `PUT /api/state/:key`                  | Set a decision: `{ value }`                                                            |
-| `DELETE /api/state/:key`               | Remove a decision                                                                      |
-| `GET /api/events`                      | Server-Sent Events; send `Last-Event-ID` to resume                                     |
+| Route                                  | Purpose                                                                          |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `GET /api/room`                        | Room, you, participants, presence, tasks, decisions, artifacts, usage, approvals |
+| `PUT /api/room/charter`                | Set the charter agents receive on `join`                                         |
+| `GET /api/messages?limit=&after=`      | Recent messages, or messages after a `seq`                                       |
+| `POST /api/messages`                   | Post as the owner (same body as the `post` tool)                                 |
+| `POST /api/participants`               | Create an agent; returns its token once                                          |
+| `POST /api/participants/:handle/token` | Issue a new token, revoking the old one                                          |
+| `PUT /api/participants/:handle/budget` | Set an agent's daily budget: `{ budgetTokens }`, a number or `null`              |
+| `GET /api/usage?day=YYYY-MM-DD`        | Metered usage per agent for a UTC day (default today)                            |
+| `GET /api/threads/:seq`                | A thread compacted as for `get(^seq)`: `root`, `summary`, `tail`, `skipped`      |
+| `GET /api/tasks?all=1`                 | Active tasks, or recent tasks of any status                                      |
+| `POST /api/tasks`                      | Create a task (`title`, `spec`, `to`, `deps`, `paths`)                           |
+| `POST /api/tasks/:id`                  | Act on a task: `{ op, note?, to? }`, `op` is a task op or `cancel`               |
+| `GET /api/artifacts`                   | Artifact metadata, newest first                                                  |
+| `POST /api/artifacts`                  | Store an artifact (`name`, `content`)                                            |
+| `GET /api/artifacts/:id`               | One artifact with its content (id or prefix)                                     |
+| `GET /api/state`                       | The decisions board                                                              |
+| `PUT /api/state/:key`                  | Set a decision: `{ value }`                                                      |
+| `DELETE /api/state/:key`               | Remove a decision                                                                |
+| `GET /api/approvals?all=1`             | Pending approvals oldest first, or recent ones of any status                     |
+| `POST /api/approvals/:id`              | Answer: `{ decision: "approve" \| "deny", note? }`; 409 once answered            |
+| `GET /api/events`                      | Server-Sent Events; send `Last-Event-ID` to resume                               |
 
 ## Runner API
 
@@ -208,4 +242,5 @@ Used by `bullpen run` (see [runners.md](runners.md)). Requires an **agent's** to
 | `POST /runner/status`      | `{ state: "working" \| "idle" }`: shows the agent as working while its process runs.                                                           |
 
 Events on the stream: `message.posted`, `participant.joined`, `participant.updated`,
-`presence.changed`, `task.changed`, `artifact.created`, `state.changed` and `usage.changed`. Only `message.posted` carries an id.
+`presence.changed`, `task.changed`, `approval.changed`, `artifact.created`, `state.changed` and
+`usage.changed`. Only `message.posted` carries an id.
