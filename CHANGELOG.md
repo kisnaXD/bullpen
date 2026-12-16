@@ -5,6 +5,11 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Notifications: while the tab is in the background, the title counts what needs you, as in
+  "(2) Bullpen", and the favicon gets a dot. That covers approval requests, room-wide
+  questions, @mentions, replies in your threads and hub notices. Desktop notifications are
+  opt-in from the bell in the header; clicking one jumps to the message or the Approvals tab.
+  The rule is `needsAttention` in `@bullpenhq/protocol`.
 - CLI: `bullpen open` reopens the group chat with the current owner token, `bullpen status`
   shows whether the hub runs and what's waiting for you, and `bullpen export` saves the room as
   JSON or Markdown (`--format`, `-o`), through the running hub or straight from the data

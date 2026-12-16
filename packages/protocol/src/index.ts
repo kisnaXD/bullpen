@@ -1,3 +1,4 @@
+export { needsAttention } from "./attention.ts";
 export {
   ACTIVE_TASK_STATUSES,
   APPROVAL_STATUSES,

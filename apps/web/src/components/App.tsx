@@ -1,4 +1,6 @@
 import {
+  Bell,
+  BellOff,
   Download,
   FileUp,
   History,
@@ -18,6 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type NotifyState, notifyState, setNotify } from "../lib/attention.ts";
 import { cn } from "../lib/cn.ts";
 import { useBullpen, useReadOnly } from "../store.ts";
 import { ArtifactDialog } from "./ArtifactDialog.tsx";
@@ -161,7 +164,6 @@ function OpenExport({ label = "Open an export" }: { label?: string }) {
   );
 }
 
-/** Replay and export, for a live room. */
 /** Opens search; Ctrl/⌘+K anywhere, or `/` when not typing, does the same. */
 function SearchButton() {
   const openSearch = useBullpen((s) => s.openSearch);
@@ -196,6 +198,7 @@ function SearchButton() {
   );
 }
 
+/** Replay and export, for a live room. */
 function SessionMenu() {
   const api = useBullpen((s) => s.api);
   const startReplay = useBullpen((s) => s.startReplay);
@@ -264,6 +267,65 @@ function MenuItem(props: { title: string; detail: string; onClick: () => void })
   );
 }
 
+const NOTIFY_DETAIL: Record<NotifyState, string> = {
+  on: "A notification when an agent asks, needs approval or writes to you while this tab is in the background.",
+  off: "Get a notification when an agent asks, needs approval or writes to you while this tab is in the background.",
+  blocked:
+    "Your browser blocks notifications for this page. Allow them in the site settings, then come back.",
+  unsupported: "This browser cannot show notifications.",
+};
+
+/**
+ * Desktop notifications, off until you turn them on here. The tab title counts what needs
+ * you either way.
+ */
+function NotifyMenu() {
+  const [state, setState] = useState<NotifyState>(notifyState);
+  const [busy, setBusy] = useState(false);
+
+  // Permission can change in the browser's site settings while the page is open.
+  useEffect(() => {
+    const refresh = () => setState(notifyState());
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      setState(await setNotify(state !== "on"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const Icon = state === "on" ? Bell : BellOff;
+  return (
+    <details className="relative">
+      <summary
+        className="flex cursor-pointer list-none items-center rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        title={state === "on" ? "Notifications are on" : "Notifications are off"}
+      >
+        <Icon className="size-4" aria-hidden />
+        <span className="sr-only">Notifications</span>
+      </summary>
+      <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+        <label className="flex items-center justify-between gap-3">
+          <span className="font-medium text-sm">Desktop notifications</span>
+          <input
+            type="checkbox"
+            checked={state === "on"}
+            disabled={busy || state === "blocked" || state === "unsupported"}
+            onChange={() => void toggle()}
+            className="size-4 accent-zinc-900 dark:accent-zinc-100"
+          />
+        </label>
+        <p className="mt-1.5 text-xs text-zinc-500">{NOTIFY_DETAIL[state]}</p>
+      </div>
+    </details>
+  );
+}
+
 /** Shown instead of the session menu while viewing an export. */
 function ExportBadge() {
   const exportedAt = useBullpen((s) => s.exportedAt);
@@ -322,6 +384,7 @@ function RoomHeader() {
         ) : null}
         <SearchButton />
         {readOnly ? <ExportBadge /> : <SessionMenu />}
+        {readOnly ? null : <NotifyMenu />}
         {pendingApprovals > 0 && !readOnly ? (
           <button
             type="button"

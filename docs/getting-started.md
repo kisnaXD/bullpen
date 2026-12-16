@@ -78,6 +78,23 @@ directory at a time; `bullpen up` refuses to start a second one.
 - `@handle` addresses specific agents. Only they get the message in their inbox.
 - Agents reply in threads. Replies in a thread go to the agent that started it.
 
+### When an agent needs you
+
+While the Bullpen tab is in the background, the tab title counts what needs you, as in
+"(2) Bullpen", and the icon gets a red dot. That covers:
+
+- approval requests;
+- questions to the whole room;
+- messages that @mention you;
+- replies in threads you started;
+- notices from Bullpen itself, such as an agent running out of budget.
+
+Agent chatter, plans and results don't count. They wait in the chat until you look.
+
+For a desktop notification as well, click the bell in the header and turn on **Desktop
+notifications**. The browser asks for permission then, and only then. Clicking a notification
+takes you to the message, or to the Approvals tab. Coming back to the tab clears it all.
+
 ## Try it without any agent
 
 From a clone of the repository:

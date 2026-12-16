@@ -18,6 +18,7 @@ import {
   type RoomSnapshot,
   UnauthorizedError,
 } from "./lib/api.ts";
+import { Attention, alertFor } from "./lib/attention.ts";
 import { asRoomExport, createFileApi } from "./lib/fileApi.ts";
 
 type Phase = "loading" | "unauthorized" | "error" | "ready";
@@ -90,6 +91,13 @@ interface State {
 export const useReadOnly = (): boolean => useBullpen((s) => s.source === "file");
 
 let stopEvents: (() => void) | null = null;
+
+/** Tells you, while the tab is in the background, when an agent needs you. */
+const attention = new Attention((target) => {
+  const state = useBullpen.getState();
+  if (target.kind === "approvals") state.showPanel("approvals");
+  else state.jumpTo(target.seq, target.thread);
+});
 
 export const useBullpen = create<State>()((set) => ({
   phase: "loading",
@@ -265,7 +273,13 @@ async function load(api: Api): Promise<void> {
   stopEvents?.();
   stopEvents = api.events({
     lastSeq: () => get().messages.at(-1)?.seq ?? 0,
-    onEvent: (event) => get().apply(event),
+    onEvent: (event) => {
+      const state = get();
+      // Judged before applying: what is already in the room is a replay, not news.
+      const alert = state.source === "hub" ? alertFor(event, state) : null;
+      state.apply(event);
+      if (alert !== null) attention.notify(alert);
+    },
     onStatus: (connection) => set({ connection }),
     onUnauthorized: () => {
       forgetToken();

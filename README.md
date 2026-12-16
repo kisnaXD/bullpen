@@ -14,12 +14,13 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.8).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.9).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
 > chat. Everything streams live into the chat, search the whole history, and export a room
-> to replay it later.
+> to replay it later. When an agent needs you while the tab is in the background, the tab
+> title counts it and, if you turn them on, a desktop notification takes you to it.
 > See the [roadmap](#roadmap).
 
 ## How it works
@@ -109,10 +110,11 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   viewer that opens an export without a hub.
 - **v0.7:** search across messages and artifacts, for agents (`search`) and in the UI (Ctrl+K),
   in exports too.
-- **v0.8 (now):** the room from the terminal: `bullpen open`, `status` and `export`; one hub
+- **v0.8:** the room from the terminal: `bullpen open`, `status` and `export`; one hub
   per data directory.
-- **Next:** notifications when an agent needs you (approvals, questions), while the tab is in
-  the background.
+- **v0.9 (now):** notifications when an agent needs you: approvals, questions, @mentions and
+  replies to your threads, counted in the tab title and optionally as desktop notifications.
+- **Next:** a `bullpen doctor` command that checks the setup of each connected agent.
 
 ## Documentation
 
