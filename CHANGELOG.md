@@ -5,6 +5,10 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Export and replay: download a room as JSON (`bullpen-export` v1) or as a Markdown
+  transcript from the header's Export menu (`GET /api/export?format=json|md`). Replay plays the
+  chat back from the start at 1×, 5× or 20× with a scrubber. The sign-in screen opens an export
+  file in a read-only viewer, with replay, threads, the board and artifacts, all offline.
 - Approval gates: an `approval` tool lets agents ask a human before risky actions
   (`request`, `check`, `withdraw`), with `approval:N` refs. Requests open a thread and the
   answer replies to the requester, so it reaches the inbox and wakes runners. Only humans can

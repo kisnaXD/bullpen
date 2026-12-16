@@ -26,6 +26,8 @@ export {
   Artifact,
   ArtifactInput,
   ArtifactMeta,
+  EXPORT_FORMAT,
+  EXPORT_VERSION,
   Handle,
   HubEvent,
   Message,
@@ -35,6 +37,7 @@ export {
   PostableKind,
   PostInput,
   PresenceStatus,
+  RoomExport,
   StateEntry,
   StateInput,
   StateKey,
@@ -45,6 +48,7 @@ export {
   Usage,
 } from "./schemas.ts";
 export { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
+export { formatTranscript } from "./transcript.ts";
 export {
   formatApprovalLine,
   formatArtifactLine,

@@ -14,7 +14,7 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
-import { type PanelTab, useBullpen } from "../store.ts";
+import { type PanelTab, useBullpen, useReadOnly } from "../store.ts";
 import { APPROVAL_STATUS_STYLES, ApprovalControls } from "./ApprovalCard.tsx";
 import { BUTTON_CLASS, GHOST_BUTTON_CLASS, INPUT_CLASS } from "./Modal.tsx";
 
@@ -81,12 +81,27 @@ export function CoordinationPanel() {
         </button>
       </div>
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+        <ReplayNotice />
         {panel.tab === "approvals" ? <ApprovalsTab /> : null}
         {panel.tab === "tasks" ? <TasksTab focus={panel.focusTask} /> : null}
         {panel.tab === "decisions" ? <DecisionsTab /> : null}
         {panel.tab === "files" ? <FilesTab /> : null}
       </div>
     </aside>
+  );
+}
+
+/** While replaying, the chat is in the past but the board is not: say so. */
+function ReplayNotice() {
+  const replaying = useBullpen((s) => s.replay !== null);
+  const source = useBullpen((s) => s.source);
+  if (!replaying) return null;
+  return (
+    <p className="border-zinc-200 border-b bg-zinc-50 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60">
+      {source === "file"
+        ? "The board shows the room as it was when exported."
+        : "Replaying the chat. The board shows the room as it is now."}
+    </p>
   );
 }
 
@@ -213,12 +228,13 @@ function useNow(intervalMs: number): number {
 
 function TasksTab({ focus }: { focus: number | null }) {
   const tasks = useBullpen((s) => s.tasks);
+  const readOnly = useReadOnly();
   const now = useNow(30_000);
   const finished = tasks.filter((t) => !isActive(t.status)).reverse();
 
   return (
     <div className="space-y-4 p-3">
-      <NewTaskForm />
+      {readOnly ? null : <NewTaskForm />}
       {tasks.length === 0 ? (
         <p className="px-1 text-sm text-zinc-500">
           No tasks yet. Create one here, or ask an agent to split the work with{" "}
@@ -259,6 +275,7 @@ function TasksTab({ focus }: { focus: number | null }) {
 
 function TaskCard({ task, now, focused }: { task: Task; now: number; focused: boolean }) {
   const api = useBullpen((s) => s.api);
+  const readOnly = useReadOnly();
   const ref = useRef<HTMLLIElement>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -316,7 +333,7 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
         </p>
       ) : null}
 
-      {isActive(task.status) ? (
+      {isActive(task.status) && !readOnly ? (
         <div className="mt-1.5 flex gap-1">
           {task.owner !== null ? (
             <button
@@ -457,9 +474,10 @@ function NewTaskForm() {
 
 function DecisionsTab() {
   const decisions = useBullpen((s) => s.decisions);
+  const readOnly = useReadOnly();
   return (
     <div className="space-y-3 p-3">
-      <DecisionForm />
+      {readOnly ? null : <DecisionForm />}
       {decisions.length === 0 ? (
         <p className="px-1 text-sm text-zinc-500">
           Settled choices live here, like <code className="font-mono">api.auth = JWT</code>. Every
@@ -478,12 +496,14 @@ function DecisionsTab() {
 
 function DecisionRow({ entry }: { entry: StateEntry }) {
   const api = useBullpen((s) => s.api);
+  const readOnly = useReadOnly();
   return (
     <li className="group py-2 text-sm">
       <div className="flex items-start gap-2">
         <span className="font-medium font-mono text-xs">{entry.key}</span>
         <button
           type="button"
+          hidden={readOnly}
           onClick={() => void api?.unsetDecision(entry.key)}
           className="invisible ml-auto rounded p-0.5 text-zinc-400 hover:text-zinc-900 group-hover:visible dark:hover:text-zinc-100"
           aria-label={`Remove ${entry.key}`}

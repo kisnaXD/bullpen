@@ -230,7 +230,34 @@ All routes require a human participant's bearer token.
 | `DELETE /api/state/:key`               | Remove a decision                                                                |
 | `GET /api/approvals?all=1`             | Pending approvals oldest first, or recent ones of any status                     |
 | `POST /api/approvals/:id`              | Answer: `{ decision: "approve" \| "deny", note? }`; 409 once answered            |
+| `GET /api/export?format=json\|md`      | Download the room as a `bullpen-export` JSON file or a Markdown transcript       |
 | `GET /api/events`                      | Server-Sent Events; send `Last-Event-ID` to resume                               |
+
+## Export format
+
+`GET /api/export` returns one JSON document (`format: "bullpen-export"`, `version: 1`):
+
+```json
+{
+  "format": "bullpen-export",
+  "version": 1,
+  "exportedAt": "2026-12-16T11:08:00.000Z",
+  "bullpenVersion": "0.1.0",
+  "room": { "id": "main", "name": "Bullpen", "charter": null },
+  "participants": [],
+  "messages": [],
+  "tasks": [],
+  "artifacts": [],
+  "decisions": [],
+  "approvals": []
+}
+```
+
+Lists use the same shapes as the rest of the API. Messages are in `seq` order, tasks and
+approvals by id, and artifacts include their content. Tokens and token hashes are never
+included. `?format=md` renders the same data as a readable transcript. The web UI opens an
+export file read-only (from the sign-in screen) and can replay its chat; the schema lives in
+`@bullpenhq/protocol` as `RoomExport`.
 
 ## Runner API
 

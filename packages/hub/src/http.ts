@@ -1,6 +1,7 @@
 import {
   ApprovalDecision,
   ArtifactInput,
+  formatTranscript,
   Handle,
   type HubEvent,
   LIMITS,
@@ -17,6 +18,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import type { EventBus } from "./bus.ts";
 import { HubError } from "./errors.ts";
+import { exportRoom } from "./export.ts";
 import { createMcpServer } from "./mcp.ts";
 import type { PresenceTracker } from "./presence.ts";
 import type { Identity, RoomStore } from "./store.ts";
@@ -334,6 +336,21 @@ export function createApp(options: AppOptions): Hono<Env> {
     const { decision, note } = ApprovalDecision.parse(await c.req.json());
     const me = c.get("identity").participant.handle;
     return c.json(await store.approvals.decide(roomId, me, id, decision, note));
+  });
+
+  // The whole room as a download: JSON (re-openable in the UI for replay) or a Markdown
+  // transcript. `no-store` because it can hold anything said in the room.
+  app.get("/api/export", async (c) => {
+    const format = z.enum(["json", "md"]).catch("json").parse(c.req.query("format"));
+    const data = await exportRoom(store, roomId, version);
+    const name = `bullpen-${roomId}-${data.exportedAt.slice(0, 10)}.${format}`;
+    c.header("Content-Disposition", `attachment; filename="${name}"`);
+    c.header("Cache-Control", "no-store");
+    if (format === "md") {
+      c.header("Content-Type", "text/markdown; charset=utf-8");
+      return c.body(formatTranscript(data));
+    }
+    return c.json(data);
   });
 
   app.get("/api/artifacts", async (c) => c.json({ artifacts: await store.artifacts.list(roomId) }));

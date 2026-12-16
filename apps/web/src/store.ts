@@ -18,14 +18,30 @@ import {
   type RoomSnapshot,
   UnauthorizedError,
 } from "./lib/api.ts";
+import { asRoomExport, createFileApi } from "./lib/fileApi.ts";
 
 type Phase = "loading" | "unauthorized" | "error" | "ready";
+
+export type ReplaySpeed = 1 | 5 | 20;
+
+export interface Replay {
+  /** How many messages are shown, from the first. */
+  cursor: number;
+  playing: boolean;
+  speed: ReplaySpeed;
+}
 
 export type PanelTab = "approvals" | "tasks" | "decisions" | "files";
 
 interface State {
   phase: Phase;
   error: string | null;
+  /** `hub`: a live room. `file`: an export opened in the browser, read-only. */
+  source: "hub" | "file";
+  /** When the export being viewed was written; null for a live room. */
+  exportedAt: string | null;
+  /** Replaying the conversation message by message; null when showing it live. */
+  replay: Replay | null;
   connection: "live" | "reconnecting";
   api: Api | null;
   room: RoomSnapshot["room"] | null;
@@ -48,6 +64,11 @@ interface State {
   /** Thread shown in the thread dialog, by root (or any) message seq. */
   threadOpen: number | null;
   init: () => Promise<void>;
+  /** Opens an export file in place of a live room. Throws when the file is not one. */
+  openExport: (file: File) => Promise<void>;
+  startReplay: () => void;
+  setReplay: (patch: Partial<Replay>) => void;
+  stopReplay: () => void;
   apply: (event: HubEvent) => void;
   setCharter: (charter: string) => void;
   showPanel: (tab: PanelTab, focusTask?: number | null) => void;
@@ -56,11 +77,17 @@ interface State {
   openThread: (seq: number | null) => void;
 }
 
+/** True while viewing an export: nothing can be changed. */
+export const useReadOnly = (): boolean => useBullpen((s) => s.source === "file");
+
 let stopEvents: (() => void) | null = null;
 
-export const useBullpen = create<State>()((set, get) => ({
+export const useBullpen = create<State>()((set) => ({
   phase: "loading",
   error: null,
+  source: "hub",
+  exportedAt: null,
+  replay: null,
   connection: "reconnecting",
   api: null,
   room: null,
@@ -88,45 +115,30 @@ export const useBullpen = create<State>()((set, get) => ({
       set({ phase: "unauthorized" });
       return;
     }
-    const api = createApi(token);
-    try {
-      const [snapshot, messages] = await Promise.all([api.room(), api.recentMessages()]);
-      set({
-        phase: "ready",
-        api,
-        room: snapshot.room,
-        me: snapshot.me,
-        version: snapshot.version,
-        participants: snapshot.participants,
-        presence: snapshot.presence,
-        tasks: snapshot.tasks,
-        decisions: snapshot.decisions,
-        artifacts: snapshot.artifacts,
-        approvals: snapshot.approvals,
-        usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
-        messages,
-      });
-    } catch (error) {
-      if (error instanceof UnauthorizedError) {
-        forgetToken();
-        set({ phase: "unauthorized" });
-      } else {
-        set({ phase: "error", error: error instanceof Error ? error.message : String(error) });
-      }
-      return;
-    }
-
-    stopEvents?.();
-    stopEvents = api.events({
-      lastSeq: () => get().messages.at(-1)?.seq ?? 0,
-      onEvent: (event) => get().apply(event),
-      onStatus: (connection) => set({ connection }),
-      onUnauthorized: () => {
-        forgetToken();
-        set({ phase: "unauthorized" });
-      },
-    });
+    set({ source: "hub", exportedAt: null, replay: null });
+    await load(createApi(token));
   },
+
+  openExport: async (file) => {
+    const data = asRoomExport(JSON.parse(await file.text()));
+    stopEvents?.();
+    stopEvents = null;
+    set({
+      source: "file",
+      exportedAt: data.exportedAt,
+      threadOpen: null,
+      viewing: null,
+      replay: { cursor: data.messages.length, playing: false, speed: 5 },
+    });
+    await load(createFileApi(data));
+  },
+
+  startReplay: () => set({ replay: { cursor: 0, playing: true, speed: 5 } }),
+
+  setReplay: (patch) =>
+    set((state) => (state.replay === null ? state : { replay: { ...state.replay, ...patch } })),
+
+  stopReplay: () => set((state) => (state.source === "file" ? state : { replay: null })),
 
   apply: (event) => {
     switch (event.type) {
@@ -192,6 +204,49 @@ export const useBullpen = create<State>()((set, get) => ({
 
   openThread: (threadOpen) => set({ threadOpen }),
 }));
+
+/** Loads a room through `api` (the hub, or an export file) and subscribes to its events. */
+async function load(api: Api): Promise<void> {
+  const set = useBullpen.setState;
+  const get = useBullpen.getState;
+  try {
+    const [snapshot, messages] = await Promise.all([api.room(), api.recentMessages()]);
+    set({
+      phase: "ready",
+      api,
+      room: snapshot.room,
+      me: snapshot.me,
+      version: snapshot.version,
+      participants: snapshot.participants,
+      presence: snapshot.presence,
+      tasks: snapshot.tasks,
+      decisions: snapshot.decisions,
+      artifacts: snapshot.artifacts,
+      approvals: snapshot.approvals,
+      usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
+      messages,
+    });
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      forgetToken();
+      set({ phase: "unauthorized" });
+    } else {
+      set({ phase: "error", error: error instanceof Error ? error.message : String(error) });
+    }
+    return;
+  }
+
+  stopEvents?.();
+  stopEvents = api.events({
+    lastSeq: () => get().messages.at(-1)?.seq ?? 0,
+    onEvent: (event) => get().apply(event),
+    onStatus: (connection) => set({ connection }),
+    onUnauthorized: () => {
+      forgetToken();
+      set({ phase: "unauthorized" });
+    },
+  });
+}
 
 function upsertTask(tasks: Task[], task: Task): Task[] {
   const index = tasks.findIndex((t) => t.id === task.id);

@@ -11,7 +11,10 @@ const GROUP_WINDOW_MS = 5 * 60_000;
 const STICKY_THRESHOLD = 120;
 
 export function MessageList() {
-  const messages = useBullpen((s) => s.messages);
+  const all = useBullpen((s) => s.messages);
+  const cursor = useBullpen((s) => s.replay?.cursor ?? null);
+  // During a replay, only the messages up to the cursor exist.
+  const messages = useMemo(() => (cursor === null ? all : all.slice(0, cursor)), [all, cursor]);
   const participants = useBullpen((s) => s.participants);
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -30,11 +33,12 @@ export function MessageList() {
   });
 
   // Start at the newest message, then follow new ones only while the reader is at the bottom.
+  // A replay always follows: that is what watching it means.
   useEffect(() => {
-    if (following.current && messages.length > 0) {
+    if ((following.current || cursor !== null) && messages.length > 0) {
       virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
     }
-  }, [messages.length, virtualizer]);
+  }, [messages.length, cursor, virtualizer]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -42,7 +46,9 @@ export function MessageList() {
     following.current = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD;
   };
 
-  if (messages.length === 0) return <EmptyRoom />;
+  if (messages.length === 0) {
+    return cursor === null ? <EmptyRoom /> : <div className="flex-1" />;
+  }
 
   return (
     <div

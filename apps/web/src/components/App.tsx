@@ -1,4 +1,7 @@
 import {
+  Download,
+  FileUp,
+  History,
   KeyRound,
   ListChecks,
   LoaderCircle,
@@ -6,14 +9,22 @@ import {
   ShieldAlert,
   TriangleAlert,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../lib/cn.ts";
-import { useBullpen } from "../store.ts";
+import { useBullpen, useReadOnly } from "../store.ts";
 import { ArtifactDialog } from "./ArtifactDialog.tsx";
 import { Composer } from "./Composer.tsx";
 import { CoordinationPanel } from "./CoordinationPanel.tsx";
 import { MessageList } from "./MessageList.tsx";
 import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
+import { ReplayBar } from "./ReplayBar.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { ThreadDialog } from "./ThreadDialog.tsx";
 
@@ -52,6 +63,7 @@ export function App() {
           and open the link it prints. The link carries your owner token, which changes every time
           the hub starts.
         </p>
+        <OpenExport />
       </Centered>
     );
   }
@@ -79,12 +91,159 @@ export function App() {
       <main className="flex min-w-0 flex-1 flex-col">
         <RoomHeader />
         <MessageList />
-        <Composer />
+        <Footer />
       </main>
       <CoordinationPanel />
       <ArtifactDialog />
       <ThreadDialog />
     </div>
+  );
+}
+
+/** The composer, or the replay controls while a replay is on (always, for an export). */
+function Footer() {
+  const replaying = useBullpen((s) => s.replay !== null);
+  return replaying ? <ReplayBar /> : <Composer />;
+}
+
+/** Opens a `bullpen-export` JSON file and shows it read-only, with replay. */
+function OpenExport({ label = "Open an export" }: { label?: string }) {
+  const openExport = useBullpen((s) => s.openExport);
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file === undefined) return;
+    setError(null);
+    try {
+      await openExport(file);
+    } catch (cause) {
+      setError(
+        cause instanceof SyntaxError
+          ? "This file is not valid JSON."
+          : cause instanceof Error
+            ? cause.message
+            : String(cause),
+      );
+    }
+  };
+
+  return (
+    <div className="mt-6 flex flex-col items-center gap-2">
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+      >
+        <FileUp className="size-4" aria-hidden /> {label}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={(event) => void onFile(event)}
+        aria-label="Export file"
+      />
+      {error !== null ? (
+        <p className="max-w-sm text-center text-red-600 text-sm dark:text-red-400">{error}</p>
+      ) : (
+        <p className="text-xs text-zinc-400">
+          Replays a room exported from Bullpen. Nothing is uploaded.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Replay and export, for a live room. */
+function SessionMenu() {
+  const api = useBullpen((s) => s.api);
+  const startReplay = useBullpen((s) => s.startReplay);
+  const replaying = useBullpen((s) => s.replay !== null);
+  const hasMessages = useBullpen((s) => s.messages.length > 0);
+  const menu = useRef<HTMLDetailsElement>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const download = async (format: "json" | "md") => {
+    if (menu.current !== null) menu.current.open = false;
+    setError(null);
+    try {
+      await api?.download(format);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={startReplay}
+        disabled={replaying || !hasMessages}
+        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-zinc-400 dark:hover:bg-zinc-800"
+        title="Replay the conversation from the start"
+      >
+        <History className="size-4" aria-hidden />
+        <span className="hidden lg:inline">Replay</span>
+      </button>
+      <details ref={menu} className="relative">
+        <summary
+          className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          title={error ?? "Download this room"}
+        >
+          <Download className={cn("size-4", error !== null && "text-red-500")} aria-hidden />
+          <span className="hidden lg:inline">Export</span>
+        </summary>
+        <div className="absolute right-0 z-30 mt-1 w-60 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+          <MenuItem
+            title="JSON"
+            detail="Everything, re-openable here for replay"
+            onClick={() => void download("json")}
+          />
+          <MenuItem
+            title="Markdown transcript"
+            detail="To read, share or attach to a PR"
+            onClick={() => void download("md")}
+          />
+        </div>
+      </details>
+    </>
+  );
+}
+
+function MenuItem(props: { title: string; detail: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={props.onClick}
+      className="block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+    >
+      <span className="block font-medium text-sm">{props.title}</span>
+      <span className="block text-xs text-zinc-500">{props.detail}</span>
+    </button>
+  );
+}
+
+/** Shown instead of the session menu while viewing an export. */
+function ExportBadge() {
+  const exportedAt = useBullpen((s) => s.exportedAt);
+  const init = useBullpen((s) => s.init);
+  return (
+    <span className="flex items-center gap-2 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+      Export
+      {exportedAt !== null ? ` · ${new Date(exportedAt).toLocaleDateString()}` : ""}
+      <button
+        type="button"
+        onClick={() => void init()}
+        className="rounded-full px-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+        title="Close the export"
+      >
+        Close
+      </button>
+    </span>
   );
 }
 
@@ -102,6 +261,7 @@ function RoomHeader() {
     (s) => s.approvals.filter((a) => a.status === "pending").length,
   );
   const showPanel = useBullpen((s) => s.showPanel);
+  const readOnly = useReadOnly();
   const [editing, setEditing] = useState(false);
 
   return (
@@ -110,6 +270,7 @@ function RoomHeader() {
       <button
         type="button"
         onClick={() => setEditing(true)}
+        disabled={readOnly}
         className="group hidden min-w-0 items-center gap-1.5 text-left text-sm text-zinc-500 hover:text-zinc-900 md:flex dark:hover:text-zinc-100"
         title={room?.charter || "Set a charter: standing instructions every agent gets on join"}
       >
@@ -122,7 +283,8 @@ function RoomHeader() {
             <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
           </span>
         ) : null}
-        {pendingApprovals > 0 ? (
+        {readOnly ? <ExportBadge /> : <SessionMenu />}
+        {pendingApprovals > 0 && !readOnly ? (
           <button
             type="button"
             onClick={() => showPanel("approvals")}

@@ -294,6 +294,31 @@ export const ApprovalDecision = z.object({
 });
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 
+/** Identifies an export file; bumped only on incompatible changes. */
+export const EXPORT_FORMAT = "bullpen-export";
+export const EXPORT_VERSION = 1;
+
+/**
+ * Everything in a room, as one JSON document: for keeping a record, sharing a session, or
+ * replaying it in the UI without a hub. Never contains tokens or token hashes.
+ */
+export const RoomExport = z.object({
+  format: z.literal(EXPORT_FORMAT),
+  version: z.literal(EXPORT_VERSION),
+  exportedAt: z.string(),
+  /** Version of Bullpen that wrote the file. */
+  bullpenVersion: z.string(),
+  room: z.object({ id: z.string(), name: z.string(), charter: z.string() }),
+  participants: z.array(Participant),
+  /** Every message, oldest first. */
+  messages: z.array(Message),
+  tasks: z.array(Task),
+  artifacts: z.array(Artifact),
+  decisions: z.array(StateEntry),
+  approvals: z.array(Approval),
+});
+export type RoomExport = z.infer<typeof RoomExport>;
+
 /** Events streamed from the hub to UIs over server-sent events. */
 export const HubEvent = z.discriminatedUnion("type", [
   z.object({ type: z.literal("message.posted"), message: Message }),

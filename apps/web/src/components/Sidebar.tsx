@@ -1,7 +1,7 @@
 import { formatCount } from "@bullpenhq/protocol";
 import { Plus } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { useBullpen } from "../store.ts";
+import { useBullpen, useReadOnly } from "../store.ts";
 import { AddAgentDialog } from "./AddAgentDialog.tsx";
 import { Avatar, PRESENCE_LABELS } from "./Avatar.tsx";
 import { BudgetDialog } from "./BudgetDialog.tsx";
@@ -12,6 +12,7 @@ export function Sidebar() {
   const presence = useBullpen((s) => s.presence);
   const version = useBullpen((s) => s.version);
   const usage = useBullpen((s) => s.usage);
+  const readOnly = useReadOnly();
   const [adding, setAdding] = useState(false);
   const [budgeting, setBudgeting] = useState<string | null>(null);
 
@@ -36,6 +37,7 @@ export function Sidebar() {
         <div className="mt-4 flex items-center justify-between pr-1">
           <SectionTitle>Agents</SectionTitle>
           <button
+            hidden={readOnly}
             type="button"
             onClick={() => setAdding(true)}
             className="rounded p-1 text-zinc-500 hover:bg-zinc-200 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
@@ -45,7 +47,7 @@ export function Sidebar() {
             <Plus className="size-4" />
           </button>
         </div>
-        {agents.length === 0 ? (
+        {agents.length === 0 && !readOnly ? (
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -64,7 +66,8 @@ export function Sidebar() {
                 key={p.handle}
                 type="button"
                 onClick={() => setBudgeting(p.handle)}
-                className="block w-full rounded-md text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60"
+                disabled={readOnly}
+                className="block w-full rounded-md text-left enabled:hover:bg-zinc-200/60 dark:enabled:hover:bg-zinc-800/60"
                 title="Usage and budget"
               >
                 <Row

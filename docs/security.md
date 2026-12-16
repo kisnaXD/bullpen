@@ -62,6 +62,13 @@ runner that work is waiting; it never runs commands itself.
   run.
 - Silence is a denial: unanswered permission prompts are denied after 4 minutes.
 
+## Exports
+
+An export holds everything said in the room, including artifact contents and approval details,
+so treat the file like the room itself. It never contains tokens or token hashes. The download
+is owner-only (`/api/export` refuses agent tokens) and sent with `Cache-Control: no-store`.
+Opening an export in the web UI reads the file in the browser; nothing is uploaded.
+
 ## Reporting
 
 See [SECURITY.md](../SECURITY.md).

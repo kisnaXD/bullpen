@@ -14,11 +14,12 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.5).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.6).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
-> chat. Everything streams live into the chat. See the [roadmap](#roadmap).
+> chat. Everything streams live into the chat, and you can export a room and replay it later.
+> See the [roadmap](#roadmap).
 
 ## How it works
 
@@ -97,9 +98,11 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - **v0.3:** thread summaries and compacted threads; per-agent daily budgets with usage meters.
 - **v0.4:** runners that start agents on @mention (Claude Code, Codex, Gemini CLI, Cursor
   CLI, or any command), with git worktrees per agent.
-- **v0.5 (now):** approval gates: agents ask before risky actions and you answer in the chat;
+- **v0.5:** approval gates: agents ask before risky actions and you answer in the chat;
   runner-started Claude Code sends its permission prompts to the room.
-- **Next:** replay of a session, room export.
+- **v0.6 (now):** room export (JSON, or a Markdown transcript), replay of the chat, and an
+  offline viewer that opens an export without a hub.
+- **Next:** search across the room's history, `bullpen export` from the terminal.
 
 ## Documentation
 

@@ -3,7 +3,7 @@ import { Check, ShieldAlert, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
-import { useBullpen } from "../store.ts";
+import { useBullpen, useReadOnly } from "../store.ts";
 import { INPUT_CLASS } from "./Modal.tsx";
 
 export const APPROVAL_STATUS_STYLES: Record<ApprovalStatus, string> = {
@@ -19,6 +19,7 @@ export const APPROVAL_STATUS_STYLES: Record<ApprovalStatus, string> = {
  */
 export function ApprovalControls({ approval }: { approval: Approval }) {
   const api = useBullpen((s) => s.api);
+  const readOnly = useReadOnly();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState<"approve" | "deny" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function ApprovalControls({ approval }: { approval: Approval }) {
     }
   };
 
-  if (approval.status !== "pending") return <ApprovalOutcome approval={approval} />;
+  if (approval.status !== "pending" || readOnly) return <ApprovalOutcome approval={approval} />;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -77,9 +78,11 @@ export function ApprovalControls({ approval }: { approval: Approval }) {
 
 function ApprovalOutcome({ approval }: { approval: Approval }) {
   const who =
-    approval.status === "withdrawn"
-      ? `withdrawn by @${approval.requester}`
-      : `${approval.status} by @${approval.decidedBy}`;
+    approval.status === "pending"
+      ? `asked by @${approval.requester}, not answered`
+      : approval.status === "withdrawn"
+        ? `withdrawn by @${approval.requester}`
+        : `${approval.status} by @${approval.decidedBy}`;
   return (
     <p className="text-xs text-zinc-500">
       <span
@@ -102,6 +105,7 @@ function ApprovalOutcome({ approval }: { approval: Approval }) {
 /** Under an approval request in the chat: the request's live state and the answer buttons. */
 export function ApprovalInline({ id }: { id: number }) {
   const approval = useBullpen((s) => s.approvals.find((a) => a.id === id));
+  const readOnly = useReadOnly();
   if (approval === undefined) return null;
   return (
     <div
@@ -112,7 +116,7 @@ export function ApprovalInline({ id }: { id: number }) {
           : "border-zinc-200 dark:border-zinc-800",
       )}
     >
-      {approval.status === "pending" ? (
+      {approval.status === "pending" && !readOnly ? (
         <p className="mb-1.5 flex items-center gap-1.5 font-medium text-orange-800 text-xs dark:text-orange-300">
           <ShieldAlert className="size-3.5" aria-hidden /> @{approval.requester} is waiting for your
           answer

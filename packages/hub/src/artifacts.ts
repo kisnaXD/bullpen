@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { type Database, schema } from "@bullpenhq/db";
 import { type Artifact, type ArtifactInput, type ArtifactMeta, LIMITS } from "@bullpenhq/protocol";
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, asc, desc, eq, like } from "drizzle-orm";
 import type { EventBus } from "./bus.ts";
 import { HubError } from "./errors.ts";
 
@@ -96,6 +96,16 @@ export class ArtifactStore {
       .orderBy(desc(artifacts.createdAt))
       .limit(limit);
     return rows;
+  }
+
+  /** Every artifact with its content, oldest first. For exports. */
+  async listAll(roomId: string): Promise<Artifact[]> {
+    const rows = await this.db
+      .select()
+      .from(artifacts)
+      .where(eq(artifacts.roomId, roomId))
+      .orderBy(asc(artifacts.createdAt), asc(artifacts.id));
+    return rows.map((row) => ({ ...toMeta(row), content: row.content }));
   }
 }
 

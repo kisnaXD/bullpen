@@ -138,11 +138,33 @@ export function createApi(token: string) {
         method: "POST",
         body: JSON.stringify({ decision, ...(note !== undefined && note !== "" && { note }) }),
       }).then((r) => r.approval),
+    /** Downloads the room as JSON or a Markdown transcript, named by the hub. */
+    download: async (format: "json" | "md") => {
+      const response = await fetch(`/api/export?format=${format}`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (response.status === 401) throw new UnauthorizedError();
+      if (!response.ok) throw new Error(`Export failed (${response.status}).`);
+      const name =
+        /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ??
+        `bullpen-export.${format}`;
+      saveBlob(await response.blob(), name);
+    },
     events: (options: EventStreamOptions) => streamEvents(token, options),
   };
 }
 
 export type Api = ReturnType<typeof createApi>;
+
+function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // Revoked on the next tick: the click has started the download by then.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
 
 export interface EventStreamOptions {
   /** Highest message `seq` already shown; the hub replays everything after it. */
