@@ -8,6 +8,7 @@ import {
   formatInbox,
   formatMessageFull,
   formatRoster,
+  formatSearchResults,
   formatState,
   formatTaskFull,
   formatTaskLine,
@@ -17,6 +18,9 @@ import {
   LIMITS,
   PostInput,
   parseRef,
+  parseSearchQuery,
+  SearchInput,
+  SearchQueryError,
   StateInput,
   TaskInput,
   WIRE_LEGEND,
@@ -42,6 +46,7 @@ const INSTRUCTIONS = [
   "Coordinate with task() (claim before you change shared code), share long text with artifact()",
   "and cite art:id, and record settled choices with state(op:set) so nobody reopens them.",
   "When a thread you are in gets long, post kind:summary in it; get(^id) then starts from there.",
+  "To find something said earlier, search() instead of re-reading threads or asking again.",
   "Before anything risky or hard to undo (force push, deleting data, migrations, deploys, spending",
   "money) ask a human with approval(op:request) and do it only once approved.",
 ].join(" ");
@@ -245,6 +250,28 @@ export function createMcpServer(context: McpContext): McpServer {
             return lines.join("\n");
           }
         }
+      }),
+  );
+
+  server.registerTool(
+    "search",
+    {
+      description:
+        "Find earlier messages and artifacts, newest first, with the matching words in «». " +
+        'Words match by prefix; "quotes" match a phrase; filter with from:handle, kind:plan, ' +
+        "in:messages or in:artifacts. Read a hit with get(#id) or get(^thread).",
+      inputSchema: SearchInput.shape,
+      annotations: { readOnlyHint: true },
+    },
+    ({ q, limit }) =>
+      run({ q, limit }, async () => {
+        presence.touch(me);
+        const results = await store.search.search(
+          roomId,
+          parseQuery(q),
+          limit ?? LIMITS.searchDefaultLimit,
+        );
+        return formatSearchResults(results);
       }),
   );
 
@@ -474,6 +501,16 @@ function toolCallDetails(toolName: string, input: Record<string, unknown>): stri
   const tail = `\n${fence}`;
   const room = LIMITS.approvalDetailsMaxChars - head.length - tail.length;
   return `${head}${json.length <= room ? json : `${json.slice(0, room - 1)}…`}${tail}`;
+}
+
+/** Parses a search query, turning syntax errors into errors the caller can read. */
+export function parseQuery(q: string) {
+  try {
+    return parseSearchQuery(q);
+  } catch (error) {
+    if (error instanceof SearchQueryError) throw new HubError("invalid", error.message);
+    throw error;
+  }
 }
 
 function requireTo(to: string | undefined): string {

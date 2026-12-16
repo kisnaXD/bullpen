@@ -1,5 +1,6 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn as AnyColumn,
   boolean,
   date,
   index,
@@ -9,6 +10,15 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+
+/**
+ * The full-text vector search runs on. Anything but letters and digits separates words, so
+ * `auth.ratelimit` and paths are found by their parts, matching `searchWords` in the protocol.
+ * Queries must use this same expression for Postgres to use the GIN indexes built on it.
+ */
+export function searchVector(text: AnyColumn | SQL): SQL {
+  return sql`to_tsvector('simple', regexp_replace(${text}, '[^[:alnum:]]+', ' ', 'g'))`;
+}
 
 export const rooms = pgTable("rooms", {
   id: text("id").primaryKey(),
@@ -81,6 +91,7 @@ export const messages = pgTable(
   (table) => [
     primaryKey({ columns: [table.roomId, table.seq] }),
     index("messages_thread_idx").on(table.roomId, table.thread),
+    index("messages_search_idx").using("gin", searchVector(table.body)),
   ],
 );
 
@@ -164,8 +175,16 @@ export const artifacts = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (table) => [primaryKey({ columns: [table.roomId, table.id] })],
+  (table) => [
+    primaryKey({ columns: [table.roomId, table.id] }),
+    index("artifacts_search_idx").using("gin", searchVector(artifactSearchText(table))),
+  ],
 );
+
+/** What artifact search matches: the name and the content. */
+export function artifactSearchText(table: { name: AnyColumn; content: AnyColumn }): SQL {
+  return sql`${table.name} || ' ' || ${table.content}`;
+}
 
 /** The decisions board: one current value per key. */
 export const roomState = pgTable(

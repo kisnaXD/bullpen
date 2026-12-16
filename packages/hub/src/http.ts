@@ -6,6 +6,7 @@ import {
   type HubEvent,
   LIMITS,
   PostInput,
+  SearchInput,
   StateKey,
   TaskInput,
 } from "@bullpenhq/protocol";
@@ -19,7 +20,7 @@ import { z } from "zod";
 import type { EventBus } from "./bus.ts";
 import { HubError } from "./errors.ts";
 import { exportRoom } from "./export.ts";
-import { createMcpServer } from "./mcp.ts";
+import { createMcpServer, parseQuery } from "./mcp.ts";
 import type { PresenceTracker } from "./presence.ts";
 import type { Identity, RoomStore } from "./store.ts";
 import { readBearer } from "./tokens.ts";
@@ -351,6 +352,20 @@ export function createApp(options: AppOptions): Hono<Env> {
       return c.body(formatTranscript(data));
     }
     return c.json(data);
+  });
+
+  app.get("/api/search", async (c) => {
+    const limit = c.req.query("limit");
+    const { q, limit: max } = SearchInput.parse({
+      q: c.req.query("q") ?? "",
+      limit: limit === undefined ? undefined : Number(limit),
+    });
+    const results = await store.search.search(
+      roomId,
+      parseQuery(q),
+      max ?? LIMITS.searchDefaultLimit,
+    );
+    return c.json(results);
   });
 
   app.get("/api/artifacts", async (c) => c.json({ artifacts: await store.artifacts.list(roomId) }));

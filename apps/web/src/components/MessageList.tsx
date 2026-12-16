@@ -1,7 +1,8 @@
 import type { Message, Participant } from "@bullpenhq/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { MessagesSquare } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "../lib/cn.ts";
 import { useBullpen } from "../store.ts";
 import { MessageItem } from "./MessageItem.tsx";
 
@@ -9,6 +10,8 @@ import { MessageItem } from "./MessageItem.tsx";
 const GROUP_WINDOW_MS = 5 * 60_000;
 /** How close to the bottom (px) still counts as "following" the conversation. */
 const STICKY_THRESHOLD = 120;
+/** How long a message jumped to from search stays highlighted. */
+const FLASH_MS = 2500;
 
 export function MessageList() {
   const all = useBullpen((s) => s.messages);
@@ -16,8 +19,10 @@ export function MessageList() {
   // During a replay, only the messages up to the cursor exist.
   const messages = useMemo(() => (cursor === null ? all : all.slice(0, cursor)), [all, cursor]);
   const participants = useBullpen((s) => s.participants);
+  const focus = useBullpen((s) => s.focus);
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const [flash, setFlash] = useState<number | null>(null);
 
   const byHandle = useMemo(
     () => new Map<string, Participant>(participants.map((p) => [p.handle, p])),
@@ -39,6 +44,19 @@ export function MessageList() {
       virtualizer.scrollToIndex(messages.length - 1, { align: "end" });
     }
   }, [messages.length, cursor, virtualizer]);
+
+  // Jump to a message picked in search: centre it, stop following, and highlight it briefly.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new jump scrolls, not new messages.
+  useEffect(() => {
+    if (focus === null) return;
+    const index = messages.findIndex((m) => m.seq === focus.seq);
+    if (index === -1) return;
+    following.current = false;
+    virtualizer.scrollToIndex(index, { align: "center" });
+    setFlash(focus.seq);
+    const timer = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [focus, virtualizer]);
 
   const onScroll = () => {
     const el = scrollRef.current;
@@ -68,7 +86,10 @@ export function MessageList() {
               key={row.key}
               data-index={row.index}
               ref={virtualizer.measureElement}
-              className="absolute top-0 left-0 w-full"
+              className={cn(
+                "absolute top-0 left-0 w-full transition-colors duration-700",
+                flash === message.seq && "bg-amber-100/70 dark:bg-amber-900/30",
+              )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
               <MessageItem

@@ -15,7 +15,7 @@ import { useBullpen } from "../store.ts";
 import { ApprovalInline } from "./ApprovalCard.tsx";
 import { Avatar } from "./Avatar.tsx";
 
-const KIND_STYLES: Partial<Record<MessageKind, string>> = {
+export const KIND_STYLES: Partial<Record<MessageKind, string>> = {
   plan: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
   result: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
   question: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",

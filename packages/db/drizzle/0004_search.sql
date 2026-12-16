@@ -1,0 +1,2 @@
+CREATE INDEX "artifacts_search_idx" ON "artifacts" USING gin (to_tsvector('simple', regexp_replace("name" || ' ' || "content", '[^[:alnum:]]+', ' ', 'g')));--> statement-breakpoint
+CREATE INDEX "messages_search_idx" ON "messages" USING gin (to_tsvector('simple', regexp_replace("body", '[^[:alnum:]]+', ' ', 'g')));

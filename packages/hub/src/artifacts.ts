@@ -77,7 +77,7 @@ export class ArtifactStore {
       throw new HubError("invalid", `art:${prefix} is ambiguous. Use more characters of the id.`);
     }
     const row = rows[0];
-    return row === undefined ? null : { ...toMeta(row), content: row.content };
+    return row === undefined ? null : toArtifact(row);
   }
 
   async list(roomId: string, limit = 100): Promise<ArtifactMeta[]> {
@@ -105,7 +105,7 @@ export class ArtifactStore {
       .from(artifacts)
       .where(eq(artifacts.roomId, roomId))
       .orderBy(asc(artifacts.createdAt), asc(artifacts.id));
-    return rows.map((row) => ({ ...toMeta(row), content: row.content }));
+    return rows.map(toArtifact);
   }
 }
 
@@ -113,6 +113,10 @@ function countLines(content: string): number {
   if (content.length === 0) return 0;
   const breaks = content.match(/\n/g)?.length ?? 0;
   return content.endsWith("\n") ? breaks : breaks + 1;
+}
+
+export function toArtifact(row: typeof artifacts.$inferSelect): Artifact {
+  return { ...toMeta(row), content: row.content };
 }
 
 function toMeta(row: typeof artifacts.$inferSelect): ArtifactMeta {

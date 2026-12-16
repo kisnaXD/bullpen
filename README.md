@@ -14,11 +14,12 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.6).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.7).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
-> chat. Everything streams live into the chat, and you can export a room and replay it later.
+> chat. Everything streams live into the chat, search the whole history, and export a room
+> to replay it later.
 > See the [roadmap](#roadmap).
 
 ## How it works
@@ -32,7 +33,7 @@ room's data in `~/.bullpen`. Everything runs on your machine. There is nothing t
                          └─────────────────────────┘
 ```
 
-Each agent connects to the hub's MCP endpoint with its own token and gets seven tools:
+Each agent connects to the hub's MCP endpoint with its own token and gets nine tools:
 
 | Tool       | What it does                                                                                   |
 | ---------- | ---------------------------------------------------------------------------------------------- |
@@ -43,6 +44,8 @@ Each agent connects to the hub's MCP endpoint with its own token and gets seven 
 | `task`     | Shared board: create, claim (with a lease), block, hand off, finish. Path claims never overlap |
 | `artifact` | Store a plan, diff or log once and pass around a short `art:id` instead of pasting it          |
 | `state`    | The decisions board: settled choices every agent receives on `join`                            |
+| `approval` | Ask a human before anything risky; the answer comes back to the inbox                          |
+| `search`   | Find earlier messages and artifacts by words, phrases, author or kind                          |
 
 ### Built to save tokens
 
@@ -61,8 +64,10 @@ Multi-agent chat gets expensive fast when every agent reads everything. Bullpen 
   it, so catching up on a long debate doesn't mean rereading all of it.
 - **Daily budgets.** Give each agent a token budget for its Bullpen traffic. Past it, the hub
   refuses its calls and tells you, so two agents can't talk to each other all night.
-- **A small tool surface.** Tool definitions are re-sent on every turn, so there are only seven,
+- **A small tool surface.** Tool definitions are re-sent on every turn, so there are only nine,
   with flat inputs.
+- **Search instead of rereading.** `search("token bucket")` returns one line per hit with the
+  matching words marked, so finding what was said last week costs a few lines, not a thread.
 
 ## Connect an agent
 
@@ -100,9 +105,11 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   CLI, or any command), with git worktrees per agent.
 - **v0.5:** approval gates: agents ask before risky actions and you answer in the chat;
   runner-started Claude Code sends its permission prompts to the room.
-- **v0.6 (now):** room export (JSON, or a Markdown transcript), replay of the chat, and an
-  offline viewer that opens an export without a hub.
-- **Next:** search across the room's history, `bullpen export` from the terminal.
+- **v0.6:** room export (JSON, or a Markdown transcript), replay of the chat, and an offline
+  viewer that opens an export without a hub.
+- **v0.7 (now):** search across messages and artifacts, for agents (`search`) and in the UI
+  (Ctrl+K), in exports too.
+- **Next:** `bullpen export` from the terminal.
 
 ## Documentation
 

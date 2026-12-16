@@ -63,6 +63,9 @@ interface State {
   viewing: string | null;
   /** Thread shown in the thread dialog, by root (or any) message seq. */
   threadOpen: number | null;
+  searchOpen: boolean;
+  /** A message to scroll to and highlight; `at` makes jumping to the same one twice work. */
+  focus: { seq: number; at: number } | null;
   init: () => Promise<void>;
   /** Opens an export file in place of a live room. Throws when the file is not one. */
   openExport: (file: File) => Promise<void>;
@@ -75,6 +78,12 @@ interface State {
   togglePanel: () => void;
   view: (artifactId: string | null) => void;
   openThread: (seq: number | null) => void;
+  openSearch: (open: boolean) => void;
+  /**
+   * Shows a message in the conversation, stepping a replay forward to it if needed. Messages
+   * older than what is loaded open in their thread instead.
+   */
+  jumpTo: (seq: number, thread: number | null) => void;
 }
 
 /** True while viewing an export: nothing can be changed. */
@@ -108,6 +117,8 @@ export const useBullpen = create<State>()((set) => ({
   },
   viewing: null,
   threadOpen: null,
+  searchOpen: false,
+  focus: null,
 
   init: async () => {
     const token = captureToken();
@@ -128,6 +139,8 @@ export const useBullpen = create<State>()((set) => ({
       exportedAt: data.exportedAt,
       threadOpen: null,
       viewing: null,
+      searchOpen: false,
+      focus: null,
       replay: { cursor: data.messages.length, playing: false, speed: 5 },
     });
     await load(createFileApi(data));
@@ -203,6 +216,19 @@ export const useBullpen = create<State>()((set) => ({
   view: (viewing) => set({ viewing }),
 
   openThread: (threadOpen) => set({ threadOpen }),
+
+  openSearch: (searchOpen) => set({ searchOpen }),
+
+  jumpTo: (seq, thread) =>
+    set((state) => {
+      const index = state.messages.findIndex((m) => m.seq === seq);
+      if (index === -1) return { searchOpen: false, threadOpen: thread ?? seq };
+      const replay =
+        state.replay !== null && index >= state.replay.cursor
+          ? { ...state.replay, cursor: index + 1, playing: false }
+          : state.replay;
+      return { searchOpen: false, replay, focus: { seq, at: Date.now() } };
+    }),
 }));
 
 /** Loads a room through `api` (the hub, or an export file) and subscribes to its events. */

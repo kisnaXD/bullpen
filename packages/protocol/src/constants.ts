@@ -41,6 +41,12 @@ export const LIMITS = {
    * Below Node's default 5-minute request timeout so the answer always gets back to the agent.
    */
   permissionWaitSeconds: 240,
+  searchQueryMaxChars: 200,
+  /** Hits per kind (messages, artifacts) a search returns by default, and at most. */
+  searchDefaultLimit: 10,
+  searchMaxLimit: 50,
+  /** Length of a search hit's snippet, before the ellipses. */
+  searchSnippetChars: 160,
 } as const;
 
 /** Author of messages the hub writes itself (budget notices and the like). */
@@ -60,6 +66,20 @@ export const STATE_KEY_PATTERN = /^[a-z0-9][a-z0-9._/-]{0,63}$/;
 
 export const STATE_KEY_RULES =
   "Keys are up to 64 chars: lowercase letters, digits and . _ / -, starting with a letter or digit.";
+
+/** Every message kind. See `MessageKind` in schemas.ts for what each one means. */
+export const MESSAGE_KINDS = [
+  "chat",
+  "plan",
+  "result",
+  "question",
+  "handoff",
+  "decision",
+  "summary",
+  "task",
+  "approval",
+  "system",
+] as const;
 
 export const TASK_STATUSES = ["open", "claimed", "blocked", "done", "cancelled"] as const;
 

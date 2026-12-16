@@ -6,6 +6,7 @@ import {
   ListChecks,
   LoaderCircle,
   Pencil,
+  Search,
   ShieldAlert,
   TriangleAlert,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { CoordinationPanel } from "./CoordinationPanel.tsx";
 import { MessageList } from "./MessageList.tsx";
 import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
 import { ReplayBar } from "./ReplayBar.tsx";
+import { SearchDialog } from "./SearchDialog.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { ThreadDialog } from "./ThreadDialog.tsx";
 
@@ -96,6 +98,7 @@ export function App() {
       <CoordinationPanel />
       <ArtifactDialog />
       <ThreadDialog />
+      <SearchDialog />
     </div>
   );
 }
@@ -159,6 +162,40 @@ function OpenExport({ label = "Open an export" }: { label?: string }) {
 }
 
 /** Replay and export, for a live room. */
+/** Opens search; Ctrl/⌘+K anywhere, or `/` when not typing, does the same. */
+function SearchButton() {
+  const openSearch = useBullpen((s) => s.openSearch);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target !== null &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+      const shortcut =
+        (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) ||
+        (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey);
+      if (!shortcut) return;
+      event.preventDefault();
+      openSearch(true);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openSearch]);
+
+  return (
+    <button
+      type="button"
+      onClick={() => openSearch(true)}
+      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+      title="Search messages and files (Ctrl+K or /)"
+    >
+      <Search className="size-4" aria-hidden />
+      <span className="hidden lg:inline">Search</span>
+    </button>
+  );
+}
+
 function SessionMenu() {
   const api = useBullpen((s) => s.api);
   const startReplay = useBullpen((s) => s.startReplay);
@@ -283,6 +320,7 @@ function RoomHeader() {
             <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
           </span>
         ) : null}
+        <SearchButton />
         {readOnly ? <ExportBadge /> : <SessionMenu />}
         {pendingApprovals > 0 && !readOnly ? (
           <button

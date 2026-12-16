@@ -7,6 +7,7 @@ import type {
   Participant,
   PostInput,
   PresenceStatus,
+  SearchResults,
   StateEntry,
   Task,
   ThreadView,
@@ -138,6 +139,10 @@ export function createApi(token: string) {
         method: "POST",
         body: JSON.stringify({ decision, ...(note !== undefined && note !== "" && { note }) }),
       }).then((r) => r.approval),
+    search: (q: string, limit?: number) =>
+      request<SearchResults>(
+        `/api/search?q=${encodeURIComponent(q)}${limit === undefined ? "" : `&limit=${limit}`}`,
+      ),
     /** Downloads the room as JSON or a Markdown transcript, named by the hub. */
     download: async (format: "json" | "md") => {
       const response = await fetch(`/api/export?format=${format}`, {

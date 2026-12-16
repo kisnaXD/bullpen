@@ -104,6 +104,7 @@ describe("MCP gateway", () => {
       "inbox",
       "join",
       "post",
+      "search",
       "state",
       "task",
     ]);

@@ -4,6 +4,7 @@ import {
   HANDLE_PATTERN,
   HANDLE_RULES,
   LIMITS,
+  MESSAGE_KINDS,
   STATE_KEY_PATTERN,
   STATE_KEY_RULES,
   TASK_STATUSES,
@@ -21,18 +22,7 @@ export type ParticipantKind = z.infer<typeof ParticipantKind>;
  * task lifecycle events (created, claimed, blocked…), `approval` for approval requests and
  * answers, `system` for everything else.
  */
-export const MessageKind = z.enum([
-  "chat",
-  "plan",
-  "result",
-  "question",
-  "handoff",
-  "decision",
-  "summary",
-  "task",
-  "approval",
-  "system",
-]);
+export const MessageKind = z.enum(MESSAGE_KINDS);
 export type MessageKind = z.infer<typeof MessageKind>;
 
 /** Kinds a participant may post. `task`, `approval` and `system` are hub-only. */
@@ -295,6 +285,18 @@ export const ApprovalDecision = z.object({
 export type ApprovalDecision = z.infer<typeof ApprovalDecision>;
 
 /** Identifies an export file; bumped only on incompatible changes. */
+/** Arguments of the `search` tool and `GET /api/search`. */
+export const SearchInput = z.object({
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(LIMITS.searchQueryMaxChars)
+    .describe('Words (prefix match), "exact phrases", from:handle, kind:plan, in:artifacts'),
+  limit: z.number().int().min(1).max(LIMITS.searchMaxLimit).optional(),
+});
+export type SearchInput = z.infer<typeof SearchInput>;
+
 export const EXPORT_FORMAT = "bullpen-export";
 export const EXPORT_VERSION = 1;
 

@@ -5,6 +5,7 @@ export {
   HANDLE_RULES,
   HUB_AUTHOR,
   LIMITS,
+  MESSAGE_KINDS,
   STATE_KEY_PATTERN,
   STATE_KEY_RULES,
   TASK_STATUSES,
@@ -38,6 +39,7 @@ export {
   PostInput,
   PresenceStatus,
   RoomExport,
+  SearchInput,
   StateEntry,
   StateInput,
   StateKey,
@@ -47,6 +49,29 @@ export {
   TaskStatus,
   Usage,
 } from "./schemas.ts";
+export {
+  type ArtifactHit,
+  formatSearchResults,
+  MATCH_END,
+  MATCH_START,
+  type MessageHit,
+  matchesTerms,
+  parseSearchQuery,
+  SEARCH_SYNTAX,
+  type SearchQuery,
+  SearchQueryError,
+  type SearchResults,
+  type SearchScope,
+  type SearchTerm,
+  searchInMemory,
+  searchSnippet,
+  searchTargets,
+  searchWords,
+  snippetParts,
+  toArtifactHit,
+  toMessageHit,
+  toTsQuery,
+} from "./search.ts";
 export { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
 export { formatTranscript } from "./transcript.ts";
 export {

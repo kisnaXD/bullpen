@@ -17,6 +17,7 @@ import type { EventBus } from "./bus.ts";
 import { DecisionStore } from "./decisions.ts";
 import { HubError } from "./errors.ts";
 import { insertMessage, toMessage } from "./messages.ts";
+import { SearchStore } from "./search.ts";
 import { TaskStore } from "./tasks.ts";
 import { generateToken, hashToken } from "./tokens.ts";
 import { UsageStore } from "./usage.ts";
@@ -46,7 +47,7 @@ export interface NewParticipant {
 
 /**
  * All reads and writes of room state. Publishes events on the bus after each commit. Tasks,
- * artifacts, decisions, approvals and usage live in their own stores, reachable from here.
+ * artifacts, decisions, approvals, usage and search live in their own stores, reachable from here.
  */
 export class RoomStore {
   readonly tasks: TaskStore;
@@ -54,6 +55,7 @@ export class RoomStore {
   readonly decisions: DecisionStore;
   readonly usage: UsageStore;
   readonly approvals: ApprovalStore;
+  readonly search: SearchStore;
 
   constructor(
     private readonly db: Database,
@@ -64,6 +66,7 @@ export class RoomStore {
     this.decisions = new DecisionStore(db, bus);
     this.usage = new UsageStore(db, bus);
     this.approvals = new ApprovalStore(db, bus);
+    this.search = new SearchStore(db);
   }
 
   async ensureRoom(id: string, name: string): Promise<Room> {

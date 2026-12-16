@@ -12,14 +12,21 @@ interface ModalProps {
   children: ReactNode;
 }
 
-/** A native `<dialog>`: focus trapping, Escape and the backdrop come from the browser. */
+/**
+ * A native `<dialog>`: focus trapping, Escape and the backdrop come from the browser. Mark the
+ * field that should take focus on open with `data-autofocus`.
+ */
 export function Modal({ open, onClose, title, actions, className, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
     if (dialog === null) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // showModal() focuses the first focusable element; a field marked data-autofocus wins.
+      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 

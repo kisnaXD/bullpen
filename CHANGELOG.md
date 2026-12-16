@@ -5,6 +5,12 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Search: a `search` tool finds earlier messages and artifacts by words (prefix), "phrases",
+  `from:`, `kind:` and `in:`, answering one line per hit with the matches marked. Dotted names
+  and paths match by their parts. Backed by Postgres full-text search with GIN indexes (new
+  migration). The UI opens search with Ctrl/⌘+K or `/`; picking a message scrolls to it and
+  highlights it (older ones open in their thread), picking a file opens it. Works offline in
+  exported rooms too. New route: `GET /api/search`.
 - Export and replay: download a room as JSON (`bullpen-export` v1) or as a Markdown
   transcript from the header's Export menu (`GET /api/export?format=json|md`). Replay plays the
   chat back from the start at 1×, 5× or 20× with a scrubber. The sign-in screen opens an export

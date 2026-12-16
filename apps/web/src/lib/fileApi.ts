@@ -3,7 +3,9 @@ import {
   EXPORT_VERSION,
   LIMITS,
   type Message,
+  parseSearchQuery,
   type RoomExport,
+  searchInMemory,
   type ThreadView,
 } from "@bullpenhq/protocol";
 import type { Api, RoomSnapshot } from "./api.ts";
@@ -77,6 +79,8 @@ export function createFileApi(data: RoomExport): Api {
         ? Promise.reject(new Error(`No art:${id} in this export.`))
         : Promise.resolve(found);
     },
+    search: async (q: string, limit?: number) =>
+      searchInMemory(data.messages, data.artifacts, parseSearchQuery(q), limit),
     post: readOnly,
     addAgent: readOnly,
     rotateToken: readOnly,
