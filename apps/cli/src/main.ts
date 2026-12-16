@@ -14,6 +14,7 @@ import {
   statusCommand,
   unresponsive,
 } from "./commands.ts";
+import { doctorCommand } from "./doctor.ts";
 import { openBrowser } from "./open-browser.ts";
 import { runAgent } from "./run.ts";
 import { findHub, ownerLink, removeSession, writeSession } from "./session.ts";
@@ -47,6 +48,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command.kind === "open") return openCommand(command, context);
   if (command.kind === "status") return statusCommand(command, context);
   if (command.kind === "export") return exportCommand(command, context);
+  if (command.kind === "doctor") return doctorCommand(command, context);
 
   let dataDir: string | undefined;
   if (!command.memory) {

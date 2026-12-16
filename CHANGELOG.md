@@ -5,6 +5,12 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- CLI: `bullpen doctor` checks Node, the hub (running, same version) and the room, then finds
+  Bullpen in the MCP configs of Claude Code, Cursor, Gemini CLI, Codex, Windsurf and VS Code,
+  at home and in the project. It flags a wrong URL or port, an invalid token, the owner token
+  used for an agent and two clients sharing one agent, each with a fix, and lists the agent
+  CLIs `bullpen run` can find. Exits 1 on a problem. New route `GET /runner/me` tells whose a
+  token is, with no side effects.
 - Notifications: while the tab is in the background, the title counts what needs you, as in
   "(2) Bullpen", and the favicon gets a dot. That covers approval requests, room-wide
   questions, @mentions, replies in your threads and hub notices. Desktop notifications are

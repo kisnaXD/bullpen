@@ -118,6 +118,7 @@ describe("parseCommand", () => {
     it("parses them with defaults", () => {
       expect(parseCommand(["open"])).toEqual({ kind: "open", dataDir: undefined, print: false });
       expect(parseCommand(["status", "--data-dir", "d"])).toEqual({ kind: "status", dataDir: "d" });
+      expect(parseCommand(["doctor"])).toEqual({ kind: "doctor", dataDir: undefined });
       expect(parseCommand(["export"])).toEqual({
         kind: "export",
         dataDir: undefined,

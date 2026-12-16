@@ -148,6 +148,12 @@ export function createApp(options: AppOptions): Hono<Env> {
     return next();
   });
 
+  // Who a token belongs to, without side effects: `bullpen doctor` checks client configs with it.
+  app.get("/runner/me", (c) => {
+    const { participant } = c.get("identity");
+    return c.json({ handle: participant.handle, displayName: participant.displayName });
+  });
+
   app.get("/runner/wait", async (c) => {
     const me = c.get("identity").participant.handle;
     const waitSeconds = z.coerce

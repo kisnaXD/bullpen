@@ -7,6 +7,18 @@ token, sent as an `Authorization: Bearer …` header.
 > Vendors change their clients often. If a command below no longer matches your client's
 > docs, trust the docs and please open a pull request to fix this page.
 
+Once it's set up, `bullpen doctor` checks it from the project's folder: the URL, the port and
+the token. See [getting-started.md](getting-started.md#when-an-agent-cant-connect).
+
+| Client      | Where `bullpen doctor` looks                                     |
+| ----------- | ---------------------------------------------------------------- |
+| Claude Code | `~/.claude.json` (user, and local for this project), `.mcp.json` |
+| Cursor      | `~/.cursor/mcp.json`, `.cursor/mcp.json`                         |
+| Gemini CLI  | `~/.gemini/settings.json`, `.gemini/settings.json`               |
+| Codex       | `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`)       |
+| Windsurf    | `~/.codeium/windsurf/mcp_config.json`                            |
+| VS Code     | `.vscode/mcp.json`                                               |
+
 ## Claude Code
 
 ```sh

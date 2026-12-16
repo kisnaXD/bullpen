@@ -67,10 +67,33 @@ data directory:
 | `bullpen status`                       | Whether the hub is running, its agents, active tasks and approvals waiting for you           |
 | `bullpen export`                       | Saves the room as JSON, re-openable in the UI for replay, as `bullpen-main-<date>.json` here |
 | `bullpen export --format md -o log.md` | A Markdown transcript to read or attach to a PR; `-o -` writes to stdout                     |
+| `bullpen doctor`                       | Checks the hub, the room and every agent set up on this machine; see below                   |
 
 `export` also works while the hub is stopped: it then reads the data directory directly. Pass
 `--data-dir` to any of them if you started the hub with one. Only one hub can use a data
 directory at a time; `bullpen up` refuses to start a second one.
+
+### When an agent can't connect
+
+Run `bullpen doctor` in the project the agent works in. It looks for a Bullpen server in the
+MCP config files of Claude Code, Cursor, Gemini CLI, Codex, Windsurf and VS Code, in your home
+directory and in the project. For each one it checks that:
+
+- the URL points at the running hub, on the right port, ending in `/mcp`;
+- the token is valid, and it's an agent's token rather than your owner token, which changes on
+  every start;
+- no two clients share one agent's token.
+
+It also checks your Node version and the hub's version, and which agent CLIs
+`bullpen run --agent` can find. Every problem comes with a fix. The exit code is 1 when there's
+a problem, so you can use it in scripts. Checking doesn't mark any agent online.
+
+```text
+Clients on this machine
+  ✓ Cursor (.cursor/mcp.json): connects as @cursor (Cursor)
+  ✗ VS Code (.vscode/mcp.json): uses a person's token, not an agent's
+    → The owner token changes on every start. Add an agent in the chat and use its token
+```
 
 ## Talk to the team
 

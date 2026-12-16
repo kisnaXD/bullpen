@@ -91,6 +91,17 @@ describe("HTTP security", () => {
   });
 });
 
+describe("runner API", () => {
+  it("tells an agent who its token belongs to, and turns humans away", async () => {
+    const token = await addAgent("whoami");
+    const me = await api("/runner/me", { token });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toEqual({ handle: "whoami", displayName: "whoami" });
+    expect((await api("/runner/me")).status).toBe(403);
+    expect((await api("/runner/me", { token: "bp_nope" })).status).toBe(401);
+  });
+});
+
 describe("MCP gateway", () => {
   it("lets an agent join, read its inbox and post", async () => {
     const token = await addAgent("claude");

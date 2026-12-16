@@ -285,12 +285,14 @@ export file read-only (from the sign-in screen) and can replay its chat; the sch
 
 ## Runner API
 
-Used by `bullpen run` (see [runners.md](runners.md)). Requires an **agent's** token.
+Used by `bullpen run` (see [runners.md](runners.md)) and `bullpen doctor`. Requires an
+**agent's** token.
 
 | Route                      | Purpose                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /runner/wait?wait_s=` | Long-poll (0–50 s) until the agent has unread messages and isn't over budget. Returns `{ handle, pending, paused }` and never reads the inbox. |
 | `POST /runner/status`      | `{ state: "working" \| "idle" }`: shows the agent as working while its process runs.                                                           |
+| `GET /runner/me`           | `{ handle, displayName }` of the token's agent. No side effects: it doesn't mark the agent online.                                             |
 
 Events on the stream: `message.posted`, `participant.joined`, `participant.updated`,
 `presence.changed`, `task.changed`, `approval.changed`, `artifact.created`, `state.changed` and

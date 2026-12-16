@@ -10,6 +10,7 @@ Usage
   bullpen open             Open the running hub's group chat again (new link not needed)
   bullpen status           Is the hub running? The room at a glance
   bullpen export [options] Save the room as JSON (re-openable for replay) or Markdown
+  bullpen doctor           Check the hub, the room and every agent set up on this machine
   bullpen --version        Print the version
   bullpen --help           Show this help
 
@@ -22,7 +23,7 @@ Options for "up"
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
 
-Options for "open", "status" and "export"
+Options for "open", "status", "export" and "doctor"
   --data-dir <path>   The room's data, as given to "up" (default ~/.bullpen/data)
   --print             open: print the link instead of opening a browser
   --format <f>        export: json (default) or md
@@ -64,6 +65,7 @@ export type Command =
     }
   | { kind: "open"; dataDir: string | undefined; print: boolean }
   | { kind: "status"; dataDir: string | undefined }
+  | { kind: "doctor"; dataDir: string | undefined }
   | {
       kind: "export";
       dataDir: string | undefined;
@@ -93,7 +95,7 @@ export class UsageError extends Error {}
 /** A command that could not do its job; reported without a stack trace. */
 export class CliError extends Error {}
 
-const COMMANDS = ["up", "run", "open", "status", "export"] as const;
+const COMMANDS = ["up", "run", "open", "status", "export", "doctor"] as const;
 
 export function parseCommand(
   argv: readonly string[],
@@ -150,6 +152,7 @@ export function parseCommand(
     return { kind: "open", dataDir: values["data-dir"], print: values.print ?? false };
   }
   if (command === "status") return { kind: "status", dataDir: values["data-dir"] };
+  if (command === "doctor") return { kind: "doctor", dataDir: values["data-dir"] };
   if (command === "export") {
     const format = values.format ?? "json";
     if (format !== "json" && format !== "md") {
