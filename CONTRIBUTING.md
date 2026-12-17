@@ -47,6 +47,9 @@ CI runs `pnpm check` on Linux, macOS and Windows. A pull request merges only whe
 - Validate everything that crosses a trust boundary (HTTP bodies, MCP tool input, agent output)
   with the Zod schemas in `@bullpenhq/protocol`.
 - New behavior comes with tests. Bug fixes come with a test that fails without the fix.
+  Hub and CLI tests run against a real in-memory hub. Web UI tests run in happy-dom with
+  Testing Library: store tests swap the hub for a fake (`apps/web/src/test/fixtures.ts`), and
+  component tests drive the UI the way a person would, by role and label.
 - Keep dependencies minimal. Adding a runtime dependency needs a sentence in the PR on why the
   standard library or an existing dependency is not enough.
 - Significant design changes get an ADR in `docs/decisions` (copy the format of an existing one).

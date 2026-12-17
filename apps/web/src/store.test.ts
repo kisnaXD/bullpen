@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type Api, UnauthorizedError } from "./lib/api.ts";
+import { useBullpen } from "./store.ts";
+import {
+  approval,
+  type FakeHub,
+  fakeHub,
+  message,
+  participant,
+  snapshot,
+} from "./test/fixtures.ts";
+
+/** Which fake hub answers each token, standing in for `createApi`. */
+const hubs = new Map<string, FakeHub>();
+
+vi.mock("./lib/api.ts", async (actual) => ({
+  ...(await actual<typeof import("./lib/api.ts")>()),
+  createApi: (token: string): Api => {
+    const hub = hubs.get(token);
+    if (hub === undefined) throw new Error(`No fake hub for ${token}.`);
+    return hub.api;
+  },
+}));
+
+const initial = useBullpen.getState();
+
+/** Opens the UI the way `bullpen up` does: with the owner token in the fragment. */
+async function openWith(token: string, hub: FakeHub): Promise<void> {
+  hubs.set(token, hub);
+  history.replaceState(null, "", `/#token=${token}`);
+  await useBullpen.getState().init();
+}
+
+beforeEach(() => {
+  hubs.clear();
+  useBullpen.setState(initial, true);
+  history.replaceState(null, "", "/");
+});
+
+describe("signing in", () => {
+  it("asks for a link when there is no token", async () => {
+    await useBullpen.getState().init();
+    expect(useBullpen.getState().phase).toBe("unauthorized");
+  });
+
+  it("keeps the token from the link, hides it and loads the room", async () => {
+    const hub = fakeHub({ messages: [message(1), message(2)] });
+    await openWith("bp_one", hub);
+    expect(localStorage.getItem("bullpen.token")).toBe("bp_one");
+    expect(window.location.hash).toBe("");
+    const state = useBullpen.getState();
+    expect(state).toMatchObject({ phase: "ready", connection: "live", source: "hub" });
+    expect(state.messages.map((m) => m.seq)).toEqual([1, 2]);
+    expect(state.me?.handle).toBe("owner");
+  });
+
+  it("signs out and forgets a token the hub refuses", async () => {
+    await openWith("bp_old", fakeHub({ room: () => Promise.reject(new UnauthorizedError()) }));
+    expect(useBullpen.getState().phase).toBe("unauthorized");
+    expect(localStorage.getItem("bullpen.token")).toBeNull();
+  });
+
+  it("shows other failures without signing out", async () => {
+    await openWith("bp_one", fakeHub({ room: () => Promise.reject(new Error("hub down")) }));
+    expect(useBullpen.getState()).toMatchObject({ phase: "error", error: "hub down" });
+    expect(localStorage.getItem("bullpen.token")).toBe("bp_one");
+  });
+
+  it("keeps a new sign-in when the old room's stream is refused late", async () => {
+    // The hub restarted: the old token is dead, and the new link brings a new one.
+    const before = fakeHub();
+    await openWith("bp_before", before);
+    const oldStream = before.stream();
+    await openWith("bp_after", fakeHub());
+    expect(before.stopped()).toBe(1);
+
+    oldStream.onUnauthorized();
+    expect(localStorage.getItem("bullpen.token")).toBe("bp_after");
+    expect(useBullpen.getState().phase).toBe("ready");
+  });
+
+  it("ignores a slow first load that finishes after a newer one", async () => {
+    let finishSlow: (value: ReturnType<typeof snapshot>) => void = () => undefined;
+    const slow = fakeHub({ room: () => new Promise((resolve) => (finishSlow = resolve)) });
+    const first = openWith("bp_slow", slow);
+    await openWith(
+      "bp_fast",
+      fakeHub({ room: () => Promise.resolve(snapshot({ version: "new" })) }),
+    );
+    finishSlow(snapshot({ version: "old" }));
+    await first;
+    expect(useBullpen.getState().version).toBe("new");
+  });
+});
+
+describe("live events", () => {
+  let hub: FakeHub;
+  beforeEach(async () => {
+    hub = fakeHub({ messages: [message(1), message(3)] });
+    await openWith("bp_live", hub);
+  });
+
+  it("keeps messages in order without duplicates", () => {
+    hub.emit({ type: "message.posted", message: message(2) });
+    hub.emit({ type: "message.posted", message: message(3) });
+    hub.emit({ type: "message.posted", message: message(4) });
+    expect(useBullpen.getState().messages.map((m) => m.seq)).toEqual([1, 2, 3, 4]);
+  });
+
+  it("adds, updates and removes what the room shows", () => {
+    hub.emit({ type: "participant.joined", roomId: "main", participant: participant("codex") });
+    hub.emit({ type: "participant.joined", roomId: "main", participant: participant("codex") });
+    hub.emit({
+      type: "participant.updated",
+      roomId: "main",
+      participant: participant("claude", { displayName: "Claude", removed: true }),
+    });
+    const people = useBullpen.getState().participants;
+    expect(people.map((p) => p.handle)).toEqual(["owner", "claude", "codex"]);
+    expect(people[1]).toMatchObject({ displayName: "Claude", removed: true });
+
+    const entry = (key: string) => ({ key, value: "x", updatedBy: "claude", updatedAt: "" });
+    hub.emit({ type: "state.changed", roomId: "main", key: "b", entry: entry("b") });
+    hub.emit({ type: "state.changed", roomId: "main", key: "a", entry: entry("a") });
+    hub.emit({ type: "state.changed", roomId: "main", key: "b", entry: null });
+    expect(useBullpen.getState().decisions.map((d) => d.key)).toEqual(["a"]);
+  });
+
+  it("lists approvals newest first and replaces answered ones", () => {
+    hub.emit({ type: "approval.changed", approval: approval(1) });
+    hub.emit({ type: "approval.changed", approval: approval(2) });
+    hub.emit({ type: "approval.changed", approval: approval(1, { status: "approved" }) });
+    const list = useBullpen.getState().approvals;
+    expect(list.map((a) => [a.id, a.status])).toEqual([
+      [2, "pending"],
+      [1, "approved"],
+    ]);
+  });
+
+  it("ignores usage counters from an earlier day", () => {
+    const usage = (day: string, calls: number) => ({
+      type: "usage.changed" as const,
+      roomId: "main",
+      usage: { handle: "claude", day, calls, tokensIn: 0, tokensOut: 0 },
+    });
+    hub.emit(usage("2026-12-02", 5));
+    hub.emit(usage("2026-12-01", 99));
+    expect(useBullpen.getState().usage.claude?.calls).toBe(5);
+  });
+
+  it("opens the thread for a message that isn't loaded", () => {
+    useBullpen.getState().jumpTo(3, null);
+    expect(useBullpen.getState().focus?.seq).toBe(3);
+    useBullpen.getState().jumpTo(70, 64);
+    expect(useBullpen.getState().threadOpen).toBe(64);
+  });
+});
