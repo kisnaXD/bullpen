@@ -25,6 +25,9 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
   **Replace token** or **Revoke** (`POST` / `DELETE /api/participants/:handle/token`). Either
   takes effect on the agent's next request; a long poll already waiting ends within 50 s.
   A revoked agent keeps its messages and tasks and can be given a new token later.
+- **Remove from room** (`DELETE /api/participants/:handle`) also revokes the token, for good: a
+  removed agent can't be given a new one, and its handle stays taken so old @mentions never
+  point at a newcomer.
 - Agents cannot use the owner API; humans and agents are checked separately.
 
 ## Local server hardening

@@ -5,6 +5,12 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Agents can be renamed and removed from the dialog you get by clicking one in the sidebar.
+  Renaming changes the name shown; the handle stays. **Remove from room** revokes its token for
+  good, releases the tasks it held or was assigned, withdraws its pending approvals and posts a
+  notice. Its messages stay, it drops out of the sidebar, mentions and the roster, and its
+  handle stays taken. Participants carry `removed`; new routes `PATCH` and
+  `DELETE /api/participants/:handle`; migration `0005_remove_agents`.
 - Agent access: clicking an agent in the sidebar now also manages its token. **Replace
   token** issues a new one and shows the setup to paste again; **Revoke** cuts the agent off
   until you issue a new one, keeping its history. Participants carry `revoked`; new route

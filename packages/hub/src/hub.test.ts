@@ -317,6 +317,64 @@ describe("owner API", () => {
     expect((await api("/api/participants/nobody/token", { method: "DELETE" })).status).toBe(404);
   });
 
+  it("renames agents and removes them without losing their history", async () => {
+    const token = await addAgent("leaver");
+    const renamed = await api("/api/participants/leaver", {
+      method: "PATCH",
+      body: JSON.stringify({ displayName: "  Old Timer " }),
+    });
+    expect(
+      ((await renamed.json()) as { participant: { displayName: string } }).participant,
+    ).toMatchObject({
+      displayName: "Old Timer",
+    });
+    expect((await api("/api/participants/leaver", { method: "PATCH", body: "{}" })).status).toBe(
+      400,
+    );
+
+    const { store, roomId, ownerHandle } = hub;
+    const { task } = await store.tasks.create(roomId, ownerHandle, {
+      title: "Leftover",
+      to: "leaver",
+    });
+    await store.tasks.claim(roomId, "leaver", task.id);
+    const { approval } = await store.approvals.request(roomId, "leaver", { action: "drop table" });
+
+    const removed = await api("/api/participants/leaver", { method: "DELETE" });
+    expect(
+      ((await removed.json()) as { participant: { removed: boolean } }).participant,
+    ).toMatchObject({
+      removed: true,
+      revoked: true,
+    });
+    expect((await api("/runner/me", { token })).status).toBe(401);
+    const freed = await store.tasks.list(roomId);
+    expect(freed.find((t) => t.id === task.id)).toMatchObject({
+      status: "open",
+      owner: null,
+      assignee: null,
+    });
+    const pending = await store.approvals.list(roomId);
+    expect(pending.some((a) => a.id === approval.id)).toBe(false);
+    const recent = await store.listRecentMessages(roomId, 5);
+    expect(recent.at(-1)?.body).toBe(`@leaver was removed from the room by @${ownerHandle}.`);
+
+    // The handle stays taken, it can no longer be addressed, and it can't be brought back.
+    expect(
+      (
+        await api("/api/participants", {
+          method: "POST",
+          body: JSON.stringify({ handle: "leaver", displayName: "x" }),
+        })
+      ).status,
+    ).toBe(409);
+    await expect(
+      store.tasks.create(roomId, ownerHandle, { title: "Again", to: "leaver" }),
+    ).rejects.toThrow();
+    expect((await api("/api/participants/leaver/token", { method: "POST" })).status).toBe(400);
+    expect((await api("/api/participants/leaver", { method: "DELETE" })).status).toBe(400);
+  });
+
   it("creates and acts on tasks, decisions and artifacts", async () => {
     await addAgent("helper");
     const created = await api("/api/tasks", {

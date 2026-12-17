@@ -50,6 +50,8 @@ export const participants = pgTable(
     budgetTokens: integer("budget_tokens"),
     /** Highest `seq` this participant has consumed through `inbox`. */
     lastReadSeq: integer("last_read_seq").notNull().default(0),
+    /** Set when the owner removed the agent. Its history stays and its handle stays taken. */
+    removedAt: timestamp("removed_at", { withTimezone: true, mode: "string" }),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
       .notNull()
       .defaultNow(),

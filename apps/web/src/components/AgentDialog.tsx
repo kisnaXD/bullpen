@@ -1,5 +1,5 @@
 import { formatCount, LIMITS } from "@bullpenhq/protocol";
-import { KeyRound, ShieldOff } from "lucide-react";
+import { KeyRound, ShieldOff, UserMinus } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { useBullpen } from "../store.ts";
 import { Connect, type Created } from "./AddAgentDialog.tsx";
@@ -8,7 +8,7 @@ import { UsageMeter } from "./UsageMeter.tsx";
 
 const PRESETS = [50_000, 200_000, 1_000_000];
 
-/** One agent: today's metered traffic, its daily budget and its token. */
+/** One agent: its name, today's metered traffic, its daily budget, its token and removal. */
 export function AgentDialog({ handle, onClose }: { handle: string | null; onClose: () => void }) {
   const api = useBullpen((s) => s.api);
   const participant = useBullpen((s) =>
@@ -60,7 +60,7 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
 
   return (
     <Modal
-      open={handle !== null && participant !== undefined}
+      open={handle !== null && participant !== undefined && !participant.removed}
       onClose={close}
       title={
         participant === undefined
@@ -74,6 +74,10 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
         <Connect created={issued} onDone={() => setIssued(null)} />
       ) : (
         <div className="space-y-4 px-5 py-4">
+          {participant !== undefined ? (
+            <Rename handle={participant.handle} displayName={participant.displayName} />
+          ) : null}
+
           <section aria-label="Usage today">
             <UsageMeter used={used} budget={budget} />
             <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -144,9 +148,57 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
               }
             />
           ) : null}
+
+          {participant !== undefined ? <Remove handle={participant.handle} /> : null}
         </div>
       )}
     </Modal>
+  );
+}
+
+/** The name shown in the chat. The handle stays, since messages and tasks point to it. */
+function Rename({ handle, displayName }: { handle: string; displayName: string }) {
+  const api = useBullpen((s) => s.api);
+  const [value, setValue] = useState(displayName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => setValue(displayName), [displayName]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (api === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.renameAgent(handle, value.trim());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unchanged = value.trim() === displayName || value.trim() === "";
+  return (
+    <form onSubmit={(event) => void submit(event)} className="space-y-2">
+      <label htmlFor="agent-name" className="block font-medium text-sm">
+        Name
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="agent-name"
+          value={value}
+          maxLength={64}
+          onChange={(event) => setValue(event.target.value)}
+          className={INPUT_CLASS}
+        />
+        <button type="submit" disabled={busy || unchanged} className={BUTTON_CLASS}>
+          Rename
+        </button>
+      </div>
+      {error !== null ? <p className="text-red-600 text-xs">{error}</p> : null}
+    </form>
   );
 }
 
@@ -254,6 +306,70 @@ function Access(props: { handle: string; revoked: boolean; onIssued: (token: str
             </button>
           </div>
         </div>
+      )}
+      {error !== null ? <p className="mt-2 text-red-600 text-xs">{error}</p> : null}
+    </section>
+  );
+}
+
+/** Takes the agent out of the room for good. Its messages stay; its work goes back to the room. */
+function Remove({ handle }: { handle: string }) {
+  const api = useBullpen((s) => s.api);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    if (api === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.removeAgent(handle);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-label="Remove" className="border-zinc-200 border-t pt-4 dark:border-zinc-800">
+      {confirming ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm dark:border-red-900 dark:bg-red-950/50"
+        >
+          <p className="text-red-900 dark:text-red-200">
+            @{handle} disconnects at once and leaves the room for good. Tasks it holds go back to
+            the room and its pending approvals are withdrawn. Its messages stay, and the handle
+            can't be reused.
+          </p>
+          <div className="mt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setConfirming(false)}
+              className={GHOST_BUTTON_CLASS}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void remove()}
+              className="rounded-md bg-red-600 px-3 py-1 font-medium text-sm text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              Remove @{handle}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setConfirming(true)}
+          className={`${OUTLINE} flex items-center gap-1.5 text-red-700 dark:text-red-400`}
+        >
+          <UserMinus className="size-4" aria-hidden /> Remove from room
+        </button>
       )}
       {error !== null ? <p className="mt-2 text-red-600 text-xs">{error}</p> : null}
     </section>

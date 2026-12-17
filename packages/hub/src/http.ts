@@ -76,6 +76,7 @@ const TaskId = z.coerce.number().int().positive();
 const Budget = z.object({
   budgetTokens: z.number().int().positive().max(LIMITS.budgetMaxTokens).nullable(),
 });
+const Rename = z.object({ displayName: z.string().trim().min(1).max(64) });
 
 export function createApp(options: AppOptions): Hono<Env> {
   const { store, bus, presence, roomId, version } = options;
@@ -274,10 +275,23 @@ export function createApp(options: AppOptions): Hono<Env> {
     const participant = await store.getParticipant(roomId, handle);
     if (participant === null) throw new HubError("not_found", `No participant @${handle}.`);
     if (participant.kind !== "agent") {
-      throw new HubError("invalid", "Only agents' tokens are managed here.");
+      throw new HubError("invalid", "Only agents are managed here.");
     }
+    if (participant.removed) throw new HubError("invalid", `@${handle} was removed from the room.`);
     return handle;
   };
+
+  app.patch("/api/participants/:handle", async (c) => {
+    const { displayName } = Rename.parse(await c.req.json());
+    return c.json({
+      participant: await store.renameParticipant(roomId, await agentHandle(c), displayName),
+    });
+  });
+
+  app.delete("/api/participants/:handle", async (c) => {
+    const me = c.get("identity").participant.handle;
+    return c.json({ participant: await store.removeParticipant(roomId, await agentHandle(c), me) });
+  });
 
   app.post("/api/participants/:handle/token", async (c) => {
     const token = await store.rotateToken(roomId, await agentHandle(c));

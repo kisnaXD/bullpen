@@ -39,6 +39,8 @@ export const Participant = z.object({
   budgetTokens: z.number().int().positive().nullable(),
   /** True once the owner revoked its token: nothing can act as it until a new one is issued. */
   revoked: z.boolean().default(false),
+  /** True once the owner removed it from the room. Its messages and history stay. */
+  removed: z.boolean().default(false),
   createdAt: z.string(),
 });
 export type Participant = z.infer<typeof Participant>;

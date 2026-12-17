@@ -1,5 +1,6 @@
 import { type Database, schema } from "@bullpenhq/db";
 import {
+  ACTIVE_TASK_STATUSES,
   type Handle,
   HUB_AUTHOR,
   isInInbox,
@@ -10,7 +11,7 @@ import {
   type PostInput,
   type ThreadView,
 } from "@bullpenhq/protocol";
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { ApprovalStore } from "./approvals.ts";
 import { ArtifactStore } from "./artifacts.ts";
 import type { EventBus } from "./bus.ts";
@@ -160,6 +161,64 @@ export class RoomStore {
       .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
       .returning();
     if (row === undefined) throw new HubError("not_found", `No participant @${handle}.`);
+    const participant = toParticipant(row);
+    this.bus.publish({ type: "participant.updated", roomId, participant });
+    return participant;
+  }
+
+  /** Changes how a participant is shown. The handle, which everything points to, stays. */
+  async renameParticipant(
+    roomId: string,
+    handle: string,
+    displayName: string,
+  ): Promise<Participant> {
+    const [row] = await this.db
+      .update(participants)
+      .set({ displayName })
+      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
+      .returning();
+    if (row === undefined) throw new HubError("not_found", `No participant @${handle}.`);
+    const participant = toParticipant(row);
+    this.bus.publish({ type: "participant.updated", roomId, participant });
+    return participant;
+  }
+
+  /**
+   * Takes an agent out of the room for good: its token stops working, the work it held goes back
+   * to the room, its pending approvals are withdrawn and the room is told. Its messages stay, and
+   * its handle stays taken so old mentions never point at someone new.
+   */
+  async removeParticipant(roomId: string, handle: string, actor: string): Promise<Participant> {
+    const [row] = await this.db
+      .update(participants)
+      .set({ tokenHash: null, removedAt: sql`now()` })
+      .where(and(eq(participants.roomId, roomId), eq(participants.handle, handle)))
+      .returning();
+    if (row === undefined) throw new HubError("not_found", `No participant @${handle}.`);
+    const held = await this.db
+      .select({ id: schema.tasks.id })
+      .from(schema.tasks)
+      .where(
+        and(
+          eq(schema.tasks.roomId, roomId),
+          inArray(schema.tasks.status, [...ACTIVE_TASK_STATUSES]),
+          or(eq(schema.tasks.owner, handle), eq(schema.tasks.assignee, handle)),
+        ),
+      );
+    for (const task of held) {
+      await this.tasks.release(roomId, actor, task.id, `@${handle} was removed`);
+    }
+    for (const approval of await this.approvals.list(roomId)) {
+      if (approval.requester !== handle) continue;
+      await this.approvals.withdraw(roomId, handle, approval.id, "removed from the room");
+    }
+    const message = await this.db.transaction((tx) =>
+      insertMessage(tx, roomId, HUB_AUTHOR, {
+        text: `@${handle} was removed from the room by @${actor}.`,
+        kind: "system",
+      }),
+    );
+    this.bus.publish({ type: "message.posted", message });
     const participant = toParticipant(row);
     this.bus.publish({ type: "participant.updated", roomId, participant });
     return participant;
@@ -370,6 +429,7 @@ function toParticipant(row: typeof participants.$inferSelect): Participant {
     vendor: row.vendor,
     budgetTokens: row.budgetTokens,
     revoked: row.tokenHash === null,
+    removed: row.removedAt !== null,
     createdAt: row.createdAt,
   };
 }

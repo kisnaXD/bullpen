@@ -12,7 +12,7 @@ export function Composer() {
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  const agents = participants.filter((p) => p.kind === "agent");
+  const agents = participants.filter((p) => p.kind === "agent" && !p.removed);
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();

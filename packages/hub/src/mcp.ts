@@ -122,7 +122,7 @@ export function createMcpServer(context: McpContext): McpServer {
         presence.touch(me);
         const [room, roster, decisions, active, usage] = await Promise.all([
           store.getRoom(roomId),
-          store.listParticipants(roomId),
+          store.listParticipants(roomId).then((all) => all.filter((p) => !p.removed)),
           store.decisions.list(roomId),
           store.tasks.list(roomId),
           store.usage.get(roomId, me),

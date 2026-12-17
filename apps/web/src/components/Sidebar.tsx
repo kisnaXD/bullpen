@@ -17,7 +17,7 @@ export function Sidebar() {
   const [managing, setManaging] = useState<string | null>(null);
 
   const humans = participants.filter((p) => p.kind === "human");
-  const agents = participants.filter((p) => p.kind === "agent");
+  const agents = participants.filter((p) => p.kind === "agent" && !p.removed);
 
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-zinc-200 border-r bg-zinc-50 sm:flex dark:border-zinc-800 dark:bg-zinc-900/40">

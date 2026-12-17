@@ -8,7 +8,7 @@ import {
   type PostInput,
   parseMentions,
 } from "@bullpenhq/protocol";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { HubError } from "./errors.ts";
 
 const { messages, participants, rooms } = schema;
@@ -23,7 +23,7 @@ export async function roomMembers(db: Executor, roomId: string): Promise<Set<str
   const rows = await db
     .select({ handle: participants.handle })
     .from(participants)
-    .where(eq(participants.roomId, roomId));
+    .where(and(eq(participants.roomId, roomId), isNull(participants.removedAt)));
   return new Set(rows.map((row) => row.handle));
 }
 

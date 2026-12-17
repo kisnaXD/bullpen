@@ -384,7 +384,7 @@ function describeHolder(task: Task, now: number): string {
 function NewTaskForm() {
   const api = useBullpen((s) => s.api);
   const participants = useBullpen((s) => s.participants);
-  const agents = participants.filter((p) => p.kind === "agent");
+  const agents = participants.filter((p) => p.kind === "agent" && !p.removed);
   const [title, setTitle] = useState("");
   const [to, setTo] = useState("");
   const [spec, setSpec] = useState("");
