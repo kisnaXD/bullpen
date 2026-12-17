@@ -37,8 +37,13 @@ export function captureToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
 
-export function forgetToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+/**
+ * Forgets `token` after the hub refused it. Leaves a different stored token alone: a request
+ * still in flight with an old token (say, from before the hub restarted) must not sign you out
+ * of the new one.
+ */
+export function forgetToken(token: string): void {
+  if (localStorage.getItem(TOKEN_KEY) === token) localStorage.removeItem(TOKEN_KEY);
 }
 
 export interface RoomSnapshot {

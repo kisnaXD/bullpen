@@ -135,7 +135,7 @@ export const useBullpen = create<State>()((set) => ({
       return;
     }
     set({ source: "hub", exportedAt: null, replay: null });
-    await load(createApi(token));
+    await load(createApi(token), token);
   },
 
   openExport: async (file) => {
@@ -151,7 +151,7 @@ export const useBullpen = create<State>()((set) => ({
       focus: null,
       replay: { cursor: data.messages.length, playing: false, speed: 5 },
     });
-    await load(createFileApi(data));
+    await load(createFileApi(data), null);
   },
 
   startReplay: () => set({ replay: { cursor: 0, playing: true, speed: 5 } }),
@@ -240,11 +240,26 @@ export const useBullpen = create<State>()((set) => ({
 }));
 
 /** Loads a room through `api` (the hub, or an export file) and subscribes to its events. */
-async function load(api: Api): Promise<void> {
+/** Bumped by each load; callbacks from an earlier one see a different value and do nothing. */
+let generation = 0;
+
+async function load(api: Api, token: string | null): Promise<void> {
   const set = useBullpen.setState;
   const get = useBullpen.getState;
+  const current = ++generation;
+  const stale = () => current !== generation;
+  // The previous room's stream goes first: left running, it could report its own (old)
+  // token as refused and sign you out of the new one.
+  stopEvents?.();
+  stopEvents = null;
+  const signOut = () => {
+    if (stale()) return;
+    if (token !== null) forgetToken(token);
+    set({ phase: "unauthorized" });
+  };
   try {
     const [snapshot, messages] = await Promise.all([api.room(), api.recentMessages()]);
+    if (stale()) return;
     set({
       phase: "ready",
       api,
@@ -261,30 +276,29 @@ async function load(api: Api): Promise<void> {
       messages,
     });
   } catch (error) {
+    if (stale()) return;
     if (error instanceof UnauthorizedError) {
-      forgetToken();
-      set({ phase: "unauthorized" });
+      signOut();
     } else {
       set({ phase: "error", error: error instanceof Error ? error.message : String(error) });
     }
     return;
   }
 
-  stopEvents?.();
   stopEvents = api.events({
     lastSeq: () => get().messages.at(-1)?.seq ?? 0,
     onEvent: (event) => {
+      if (stale()) return;
       const state = get();
       // Judged before applying: what is already in the room is a replay, not news.
       const alert = state.source === "hub" ? alertFor(event, state) : null;
       state.apply(event);
       if (alert !== null) attention.notify(alert);
     },
-    onStatus: (connection) => set({ connection }),
-    onUnauthorized: () => {
-      forgetToken();
-      set({ phase: "unauthorized" });
+    onStatus: (connection) => {
+      if (!stale()) set({ connection });
     },
+    onUnauthorized: signOut,
   });
 }
 
