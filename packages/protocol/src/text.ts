@@ -34,3 +34,58 @@ export function deriveSummary(body: string, max: number = LIMITS.summaryMaxChars
   if (collapsed.length <= max) return collapsed;
   return `${collapsed.slice(0, max - 1).trimEnd()}…`;
 }
+
+/**
+ * Words that only acknowledge. Left out on purpose: "on it" and "done" report state, and "yes"
+ * or "sure" can answer a question.
+ */
+const ACK_WORDS = new Set([
+  "ok",
+  "okay",
+  "k",
+  "kk",
+  "thanks",
+  "thank",
+  "you",
+  "thx",
+  "ty",
+  "got",
+  "it",
+  "noted",
+  "ack",
+  "acknowledged",
+  "sounds",
+  "good",
+  "great",
+  "perfect",
+  "cool",
+  "nice",
+  "will",
+  "do",
+  "understood",
+  "roger",
+  "alright",
+  "much",
+  "very",
+  "so",
+  "appreciated",
+  "👍",
+  "🙏",
+  "✅",
+]);
+
+/**
+ * True when a message only acknowledges ("ok", "Thanks!", "Got it 👍"). Such posts cost every
+ * recipient tokens and say nothing, so the hub refuses them from agents.
+ */
+export function isAcknowledgement(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed === "" || trimmed.length > 40) return false;
+  const words = trimmed
+    .toLowerCase()
+    .replaceAll(/@[a-z0-9-]+/g, " ")
+    .replaceAll(/[.!,:;~-]+/g, " ")
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  return words.length > 0 && words.every((word) => ACK_WORDS.has(word));
+}

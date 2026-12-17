@@ -31,4 +31,5 @@ information.
 - An export can be opened anywhere with the web UI, with no hub and nothing uploaded.
 - Format changes bump `version`; the viewer refuses versions it doesn't know.
 - A board snapshot per moment of the replay isn't available.
-- Exporting from the terminal while the hub runs needs the owner token; left for later.
+- Exporting from the terminal while the hub runs needs the owner token. Since v0.8,
+  `bullpen export` reads it from the hub's session file.

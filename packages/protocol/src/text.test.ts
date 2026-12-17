@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
+import { deriveSummary, estimateTokens, isAcknowledgement, parseMentions } from "./text.ts";
 
 describe("parseMentions", () => {
   it("finds handles in order without duplicates", () => {
@@ -52,5 +52,26 @@ describe("estimateTokens", () => {
     expect(estimateTokens("")).toBe(0);
     expect(estimateTokens("abcd")).toBe(1);
     expect(estimateTokens("abcde")).toBe(2);
+  });
+});
+
+describe("isAcknowledgement", () => {
+  it("catches posts that only acknowledge", () => {
+    for (const text of ["ok", "Okay.", "Thanks!", "thank you very much"]) {
+      expect(isAcknowledgement(text)).toBe(true);
+    }
+    expect(isAcknowledgement("Got it, thanks @claude!")).toBe(true);
+    expect(isAcknowledgement("Sounds good 👍")).toBe(true);
+    expect(isAcknowledgement("  noted  ")).toBe(true);
+  });
+
+  it("lets anything with content through", () => {
+    expect(isAcknowledgement("ok, merging now")).toBe(false);
+    expect(isAcknowledgement("On it.")).toBe(false);
+    expect(isAcknowledgement("Done")).toBe(false);
+    expect(isAcknowledgement("Thanks! The fix is in art:9f3a.")).toBe(false);
+    expect(isAcknowledgement("yes")).toBe(false);
+    expect(isAcknowledgement("")).toBe(false);
+    expect(isAcknowledgement(`ok ${"ok ".repeat(20)}`)).toBe(false);
   });
 });

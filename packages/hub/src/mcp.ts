@@ -15,6 +15,7 @@ import {
   formatTaskList,
   formatThread,
   formatUsage,
+  isAcknowledgement,
   LIMITS,
   PostInput,
   parseRef,
@@ -229,9 +230,23 @@ export function createMcpServer(context: McpContext): McpServer {
     (input) =>
       run(input, async () => {
         presence.touch(me);
+        if (identity.participant.kind === "agent" && isAcknowledgement(input.text)) {
+          throw new HubError(
+            "invalid",
+            "Not posted: acknowledgements cost every recipient tokens. Post when you have " +
+              "something to add, like a result, a question or a blocker.",
+          );
+        }
         const message = await store.post(roomId, me, input);
         const to = message.to.length > 0 ? message.to.join(",") : "all";
-        return { text: `posted #${message.seq} →${to}`, data: { message } };
+        let text = `posted #${message.seq} →${to}`;
+        if (message.thread !== null && message.kind !== "summary") {
+          const since = await store.sinceSummary(roomId, message.thread);
+          if (since >= LIMITS.threadSummaryNudgeAt) {
+            text += ` · ^${message.thread} has ${since} messages since its last summary: post kind:summary in it`;
+          }
+        }
+        return { text, data: { message } };
       }),
   );
 

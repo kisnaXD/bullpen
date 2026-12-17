@@ -1,4 +1,5 @@
 import { request as httpRequest } from "node:http";
+import { LIMITS } from "@bullpenhq/protocol";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -202,6 +203,34 @@ describe("MCP gateway", () => {
 
     const room = (await (await api("/api/room")).json()) as { usage: { handle: string }[] };
     expect(room.usage.map((u) => u.handle)).toContain("gemini");
+    await client.close();
+  });
+
+  it("refuses agents' acknowledgements and asks for a summary in long threads", async () => {
+    const client = await connectAgent(await addAgent("polite"));
+    const post = (args: Record<string, unknown>) =>
+      client.callTool({ name: "post", arguments: args });
+
+    const ack = await post({ text: "Thanks @owner!" });
+    expect(ack.isError).toBe(true);
+    expect(textOf(ack)).toMatch(/^Not posted: acknowledgements/);
+    const human = await api("/api/messages", {
+      method: "POST",
+      body: JSON.stringify({ text: "ok" }),
+    });
+    expect(human.status).toBe(201);
+
+    const root = Number(/#(\d+)/.exec(textOf(await post({ text: "Long debate" })))?.[1]);
+    for (let i = 1; i < LIMITS.threadSummaryNudgeAt; i++) {
+      expect(textOf(await post({ text: `point ${i}`, thread: root }))).not.toContain("summary");
+    }
+    expect(textOf(await post({ text: "one more", thread: root }))).toContain(
+      `^${root} has ${LIMITS.threadSummaryNudgeAt} messages since its last summary`,
+    );
+    expect(
+      textOf(await post({ text: "We chose Redis.", kind: "summary", thread: root })),
+    ).not.toContain("since its last summary");
+    expect(textOf(await post({ text: "follow-up", thread: root }))).not.toContain("summary");
     await client.close();
   });
 

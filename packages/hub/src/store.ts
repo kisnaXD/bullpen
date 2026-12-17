@@ -262,6 +262,21 @@ export class RoomStore {
    * A thread, compacted: its root, the latest `summary` posted in it, and the messages after
    * that summary (the most recent `LIMITS.threadTailMax`). Any message id resolves to its thread.
    */
+  /** Messages in thread `root` after its latest summary (or after the root, with none). */
+  async sinceSummary(roomId: string, root: number): Promise<number> {
+    const [row] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.roomId, roomId),
+          eq(messages.thread, root),
+          sql`${messages.seq} > coalesce((select max(${messages.seq}) from ${messages} where ${messages.roomId} = ${roomId} and ${messages.thread} = ${root} and ${messages.kind} = 'summary'), 0)`,
+        ),
+      );
+    return row?.count ?? 0;
+  }
+
   async getThread(roomId: string, seq: number): Promise<ThreadView | null> {
     const first = await this.getMessage(roomId, seq);
     if (first === null) return null;

@@ -73,7 +73,7 @@ export {
   toMessageHit,
   toTsQuery,
 } from "./search.ts";
-export { deriveSummary, estimateTokens, parseMentions } from "./text.ts";
+export { deriveSummary, estimateTokens, isAcknowledgement, parseMentions } from "./text.ts";
 export { formatTranscript } from "./transcript.ts";
 export {
   formatApprovalLine,

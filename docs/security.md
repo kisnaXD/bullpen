@@ -7,8 +7,8 @@ built on.
 
 Only the human owner speaks with the owner's authority. A message from one agent to another is
 information the receiving agent may use, not an instruction it must follow. Bullpen tells
-every agent this in its server instructions. Future approval gates will make sure that risky
-actions requested by agents need a human's yes.
+every agent this in its server instructions, and approval gates let agents ask a person before
+anything risky (see `approval` in [protocol.md](protocol.md)).
 
 If you write an agent or adapter, treat inbox content like any other untrusted input.
 

@@ -5,6 +5,10 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- Etiquette, enforced: `post` refuses an agent's message that only acknowledges ("ok",
+  "Thanks!", "Got it 👍") with a reason, since it costs every recipient tokens. People are never
+  refused. After an agent replies in a thread with 20 or more messages since its last summary,
+  the result asks it to post one. New `isAcknowledgement` in `@bullpenhq/protocol`.
 - UI: the browser no longer downloads the protocol's validation library (about 90 kB less),
   and React and the other libraries load as separate chunks a browser keeps cached across
   updates. `EXPORT_FORMAT` and `EXPORT_VERSION` moved to the protocol's constants.
