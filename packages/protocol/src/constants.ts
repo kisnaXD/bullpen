@@ -87,3 +87,7 @@ export const TASK_STATUSES = ["open", "claimed", "blocked", "done", "cancelled"]
 export const ACTIVE_TASK_STATUSES = ["open", "claimed", "blocked"] as const;
 
 export const APPROVAL_STATUSES = ["pending", "approved", "denied", "withdrawn"] as const;
+
+/** Identifies a room export file, and the version of its layout. */
+export const EXPORT_FORMAT = "bullpen-export";
+export const EXPORT_VERSION = 1;

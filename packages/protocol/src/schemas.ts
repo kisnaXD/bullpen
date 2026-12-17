@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   APPROVAL_STATUSES,
+  EXPORT_FORMAT,
+  EXPORT_VERSION,
   HANDLE_PATTERN,
   HANDLE_RULES,
   LIMITS,
@@ -300,9 +302,6 @@ export const SearchInput = z.object({
   limit: z.number().int().min(1).max(LIMITS.searchMaxLimit).optional(),
 });
 export type SearchInput = z.infer<typeof SearchInput>;
-
-export const EXPORT_FORMAT = "bullpen-export";
-export const EXPORT_VERSION = 1;
 
 /**
  * Everything in a room, as one JSON document: for keeping a record, sharing a session, or

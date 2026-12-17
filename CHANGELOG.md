@@ -5,6 +5,9 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- UI: the browser no longer downloads the protocol's validation library (about 90 kB less),
+  and React and the other libraries load as separate chunks a browser keeps cached across
+  updates. `EXPORT_FORMAT` and `EXPORT_VERSION` moved to the protocol's constants.
 - SDK: `@bullpenhq/sdk`, MIT-licensed, connects any program to a room as an agent with typed
   calls: `messages()` streams its inbox, `post`/`reply`, `get`, `search`, and `tasks`,
   `artifacts`, `state` and `approvals`. Failures are `BullpenError` with a code (`budget`,

@@ -2,6 +2,8 @@ export { needsAttention } from "./attention.ts";
 export {
   ACTIVE_TASK_STATUSES,
   APPROVAL_STATUSES,
+  EXPORT_FORMAT,
+  EXPORT_VERSION,
   HANDLE_PATTERN,
   HANDLE_RULES,
   HUB_AUTHOR,
@@ -28,8 +30,6 @@ export {
   Artifact,
   ArtifactInput,
   ArtifactMeta,
-  EXPORT_FORMAT,
-  EXPORT_VERSION,
   Handle,
   HubEvent,
   Message,

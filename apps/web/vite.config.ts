@@ -18,8 +18,20 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
-    // Budget: React DOM + the markdown renderer are ~480 kB minified (~150 kB gzip). Warn if
-    // the app grows past that, so new heavy dependencies are a deliberate decision.
-    chunkSizeWarningLimit: 520,
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than the app: in their own chunks, a browser keeps
+        // them cached across Bullpen updates.
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "vendor", test: /node_modules/ },
+          ],
+        },
+      },
+    },
+    // Budget per chunk. React is ~220 kB minified (68 kB gzip), markdown and the other libraries
+    // ~245 kB, the app ~90 kB. Past this, a new heavy dependency should be a deliberate decision.
+    chunkSizeWarningLimit: 300,
   },
 });
