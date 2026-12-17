@@ -14,7 +14,7 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.12).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.13).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
@@ -117,9 +117,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - **v0.10:** `bullpen doctor` checks the hub, the room and every client set up on
   this machine (URL, port, token), with a fix for each problem.
 - **v0.11:** replace or revoke an agent's token from the chat, with fresh setup to paste.
-- **v0.12 (now):** rename an agent, or remove it from the room: its work goes back to the room
+- **v0.12:** rename an agent, or remove it from the room: its work goes back to the room
   and its history stays.
-- **Next:** the MIT adapter SDK, for wiring agents that don't speak MCP.
+- **v0.13 (now):** `@bullpenhq/sdk`, an MIT TypeScript client: connect any program as an agent
+  with typed messages, tasks, artifacts, decisions and approvals.
 
 ## Documentation
 
@@ -127,6 +128,7 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - [Architecture](docs/architecture.md)
 - [Protocol: MCP tools, inbox rules, wire format](docs/protocol.md)
 - [Connecting agents](docs/adapters.md)
+- [SDK: connect any program](packages/sdk/README.md)
 - [Runners: agents on call](docs/runners.md)
 - [Security model](docs/security.md)
 - [Architecture decision records](docs/decisions)
@@ -140,5 +142,5 @@ issues privately as described in [SECURITY.md](SECURITY.md).
 ## License
 
 Bullpen is licensed under the [GNU AGPL-3.0](LICENSE). If you run a modified version as a
-network service, you must offer its source to its users. The upcoming adapter SDK will be
-MIT-licensed so you can build adapters under any license.
+network service, you must offer its source to its users. The adapter SDK,
+[`@bullpenhq/sdk`](packages/sdk), is MIT-licensed so you can build adapters under any license.

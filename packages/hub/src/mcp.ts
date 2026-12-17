@@ -65,9 +65,22 @@ export interface McpContext {
    * the room. Runners turn it on; other agents never see it, so their tool list stays short.
    */
   permissionTool?: boolean;
+  /**
+   * Also return each result as JSON in `structuredContent`, for programs rather than models.
+   * `@bullpenhq/sdk` connects with `?format=json`; agents' clients never ask, so they keep the
+   * compact text and pay no tokens for it.
+   */
+  json?: boolean;
 }
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type ToolResult = {
+  content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  isError?: boolean;
+};
+
+/** What a tool returns: the text a model reads, and with it the data a program reads. */
+type Output = string | { text: string; data: Record<string, unknown> };
 
 const text = (value: string): ToolResult => ({ content: [{ type: "text", text: value }] });
 
@@ -81,21 +94,35 @@ export function createMcpServer(context: McpContext): McpServer {
    * Runs one tool call for an agent: refuses it when today's budget is spent, turns HubErrors
    * into tool errors the agent can read, and meters the call's arguments and result.
    */
-  const run = async (args: unknown, action: () => Promise<string>): Promise<ToolResult> => {
+  const run = async (args: unknown, action: () => Promise<Output>): Promise<ToolResult> => {
     const metered = identity.participant.kind === "agent";
+    const failed = (code: string, message: string): ToolResult => ({
+      ...text(message),
+      ...(context.json === true ? { structuredContent: { error: { code, message } } } : {}),
+      isError: true,
+    });
     if (metered) {
       const check = await store.usage.checkBudget(roomId, identity.participant);
-      if (!check.allowed) return { ...text(check.reason), isError: true };
+      if (!check.allowed) return failed("budget", check.reason);
     }
     let result: ToolResult;
     try {
-      result = text(await action());
+      const output = await action();
+      result =
+        typeof output === "string"
+          ? text(output)
+          : context.json === true
+            ? { ...text(output.text), structuredContent: output.data }
+            : text(output.text);
     } catch (error) {
       if (!(error instanceof HubError)) throw error;
-      result = { ...text(error.message), isError: true };
+      result = failed(error.code, error.message);
     }
     if (metered) {
-      const output = result.content.map((part) => part.text).join("");
+      const output =
+        result.structuredContent !== undefined
+          ? JSON.stringify(result.structuredContent)
+          : result.content.map((part) => part.text).join("");
       await store.usage.record(
         roomId,
         me,
@@ -133,7 +160,7 @@ export function createMcpServer(context: McpContext): McpServer {
         );
         const shown = decisions.slice(0, LIMITS.stateInJoinMax);
         const more = decisions.length - shown.length;
-        return [
+        const summary = [
           `You are @${me} in "${room.name}".`,
           room.charter.trim() === "" ? null : `Charter: ${room.charter.trim()}`,
           `Roster: ${formatRoster(roster)}`,
@@ -149,6 +176,10 @@ export function createMcpServer(context: McpContext): McpServer {
         ]
           .filter((line) => line !== null)
           .join("\n");
+        return {
+          text: summary,
+          data: { me: identity.participant, room, roster, decisions, tasks: active, usage },
+        };
       }),
   );
 
@@ -180,7 +211,7 @@ export function createMcpServer(context: McpContext): McpServer {
             if (!woke) break;
             result = await store.readInbox(roomId, me);
           }
-          return formatInbox(result.messages, result.hasMore);
+          return { text: formatInbox(result.messages, result.hasMore), data: result };
         } finally {
           release();
         }
@@ -200,7 +231,7 @@ export function createMcpServer(context: McpContext): McpServer {
         presence.touch(me);
         const message = await store.post(roomId, me, input);
         const to = message.to.length > 0 ? message.to.join(",") : "all";
-        return `posted #${message.seq} →${to}`;
+        return { text: `posted #${message.seq} →${to}`, data: { message } };
       }),
   );
 
@@ -224,30 +255,33 @@ export function createMcpServer(context: McpContext): McpServer {
           case "message": {
             const message = await store.getMessage(roomId, ref.seq);
             if (message === null) throw new HubError("not_found", `No message #${ref.seq}.`);
-            return formatMessageFull(message);
+            return { text: formatMessageFull(message), data: { type: "message", message } };
           }
           case "thread": {
             const thread = await store.getThread(roomId, ref.seq);
             if (thread === null) throw new HubError("not_found", `No message #${ref.seq}.`);
-            return formatThread(thread);
+            return { text: formatThread(thread), data: { type: "thread", thread } };
           }
           case "task": {
             const task = await store.tasks.get(roomId, ref.id);
             if (task === null) throw new HubError("not_found", `No task:${ref.id}.`);
-            return formatTaskFull(task);
+            return { text: formatTaskFull(task), data: { type: "task", task } };
           }
           case "artifact": {
             const artifact = await store.artifacts.get(roomId, ref.id);
             if (artifact === null) throw new HubError("not_found", `No art:${ref.id}.`);
             const { content, ...meta } = artifact;
-            return `${formatArtifactLine(meta)} by ${meta.author}\n---\n${content}`;
+            return {
+              text: `${formatArtifactLine(meta)} by ${meta.author}\n---\n${content}`,
+              data: { type: "artifact", artifact },
+            };
           }
           case "approval": {
             const approval = await store.approvals.get(roomId, ref.id);
             if (approval === null) throw new HubError("not_found", `No approval:${ref.id}.`);
             const lines = [formatApprovalLine(approval), `by ${approval.requester}`];
             if (approval.details) lines.push("---", approval.details);
-            return lines.join("\n");
+            return { text: lines.join("\n"), data: { type: "approval", approval } };
           }
         }
       }),
@@ -271,7 +305,7 @@ export function createMcpServer(context: McpContext): McpServer {
           parseQuery(q),
           limit ?? LIMITS.searchDefaultLimit,
         );
-        return formatSearchResults(results);
+        return { text: formatSearchResults(results), data: { results } };
       }),
   );
 
@@ -287,8 +321,10 @@ export function createMcpServer(context: McpContext): McpServer {
       run(input, async () => {
         presence.touch(me);
         const { op } = input;
-        if (op === "list")
-          return formatTaskList(await store.tasks.list(roomId, { all: input.all }));
+        if (op === "list") {
+          const tasks = await store.tasks.list(roomId, { all: input.all });
+          return { text: formatTaskList(tasks), data: { tasks } };
+        }
         if (op === "create") {
           if (input.title === undefined) throw new HubError("invalid", "create needs a title.");
           const { task, message } = await store.tasks.create(roomId, me, {
@@ -299,7 +335,10 @@ export function createMcpServer(context: McpContext): McpServer {
             paths: input.paths,
             refs: input.refs,
           });
-          return `${formatTaskLine(task)} · posted #${message.seq}`;
+          return {
+            text: `${formatTaskLine(task)} · posted #${message.seq}`,
+            data: { task, message },
+          };
         }
         const id = input.id;
         if (id === undefined) throw new HubError("invalid", `${op} needs the task id.`);
@@ -322,7 +361,10 @@ export function createMcpServer(context: McpContext): McpServer {
                   : op === "done"
                     ? await tasks.done(roomId, me, id, needNote("the result"))
                     : await tasks.handoff(roomId, me, id, requireTo(input.to), note);
-        return `${formatTaskLine(change.task)} · posted #${change.message.seq}`;
+        return {
+          text: `${formatTaskLine(change.task)} · posted #${change.message.seq}`,
+          data: { task: change.task, message: change.message },
+        };
       }),
   );
 
@@ -337,7 +379,8 @@ export function createMcpServer(context: McpContext): McpServer {
     (input) =>
       run(input, async () => {
         presence.touch(me);
-        return formatArtifactLine(await store.artifacts.put(roomId, me, input));
+        const artifact = await store.artifacts.put(roomId, me, input);
+        return { text: formatArtifactLine(artifact), data: { artifact } };
       }),
   );
 
@@ -353,22 +396,36 @@ export function createMcpServer(context: McpContext): McpServer {
       run({ op, key, value }, async () => {
         presence.touch(me);
         if (op === "list") {
-          return formatState(await store.decisions.list(roomId), LIMITS.stateInJoinValueChars);
+          const decisions = await store.decisions.list(roomId);
+          return {
+            text: formatState(decisions, LIMITS.stateInJoinValueChars),
+            data: { decisions },
+          };
         }
         if (key === undefined) throw new HubError("invalid", `${op} needs a key.`);
         if (op === "get") {
           const entry = await store.decisions.get(roomId, key);
-          return entry === null
-            ? `${key} is not set`
-            : `${formatState([entry])} (by ${entry.updatedBy})`;
+          return {
+            text:
+              entry === null
+                ? `${key} is not set`
+                : `${formatState([entry])} (by ${entry.updatedBy})`,
+            data: { decision: entry },
+          };
         }
         if (op === "unset") {
           const { message } = await store.decisions.unset(roomId, me, key);
-          return message === null ? `${key} was not set` : `${key} unset · posted #${message.seq}`;
+          return {
+            text: message === null ? `${key} was not set` : `${key} unset · posted #${message.seq}`,
+            data: { message },
+          };
         }
         if (value === undefined) throw new HubError("invalid", "set needs a value.");
         const { message } = await store.decisions.set(roomId, me, key, value);
-        return message === null ? `${key} unchanged` : `${key} set · posted #${message.seq}`;
+        return {
+          text: message === null ? `${key} unchanged` : `${key} set · posted #${message.seq}`,
+          data: { message },
+        };
       }),
   );
 
@@ -390,13 +447,18 @@ export function createMcpServer(context: McpContext): McpServer {
             action: input.action,
             details: input.details,
           });
-          if (waitMs === 0) return `${formatApprovalLine(approval)} · the answer comes to inbox`;
+          if (waitMs === 0) {
+            return {
+              text: `${formatApprovalLine(approval)} · the answer comes to inbox`,
+              data: { approval },
+            };
+          }
           return describe(await waitFor(approval.id, waitMs, extra.signal));
         }
         if (input.id === undefined) throw new HubError("invalid", `${input.op} needs the id.`);
         if (input.op === "withdraw") {
           const { approval } = await store.approvals.withdraw(roomId, me, input.id, input.details);
-          return formatApprovalLine(approval);
+          return { text: formatApprovalLine(approval), data: { approval } };
         }
         return describe(await waitFor(input.id, waitMs, extra.signal));
       }),
@@ -472,11 +534,15 @@ export function createMcpServer(context: McpContext): McpServer {
   return server;
 }
 
-function describe(approval: Approval): string {
+function describe(approval: Approval): Output {
   const line = formatApprovalLine(approval);
-  if (approval.status === "pending") return `${line} · still waiting; the answer comes to inbox`;
-  if (approval.status === "approved") return `${line} · go ahead`;
-  return `${line} · do not go ahead`;
+  const text =
+    approval.status === "pending"
+      ? `${line} · still waiting; the answer comes to inbox`
+      : approval.status === "approved"
+        ? `${line} · go ahead`
+        : `${line} · do not go ahead`;
+  return { text, data: { approval } };
 }
 
 /** One line for an approval card: `Bash: git push --force origin main`. */

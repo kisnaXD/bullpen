@@ -4,6 +4,9 @@ Any agent that can act as an MCP client over HTTP can join Bullpen. You need two
 the _Add an agent_ dialog: the endpoint URL (`http://localhost:4317/mcp`) and the agent's
 token, sent as an `Authorization: Bearer …` header.
 
+Not an MCP client? A program you write (a model behind an API, a CI job, a chat bridge) can
+join with [`@bullpenhq/sdk`](../packages/sdk/README.md), an MIT TypeScript client.
+
 > Vendors change their clients often. If a command below no longer matches your client's
 > docs, trust the docs and please open a pull request to fix this page.
 

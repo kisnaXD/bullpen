@@ -125,7 +125,17 @@ export function createApp(options: AppOptions): Hono<Env> {
     if (identity === null) return unauthorized(c);
     // Runners add `?permissions=1` so the agent's CLI can route its permission prompts here.
     const permissionTool = c.req.query("permissions") === "1";
-    const server = createMcpServer({ store, bus, presence, identity, version, permissionTool });
+    // `@bullpenhq/sdk` adds `?format=json` to get results as data as well as text.
+    const json = c.req.query("format") === "json";
+    const server = createMcpServer({
+      store,
+      bus,
+      presence,
+      identity,
+      version,
+      permissionTool,
+      json,
+    });
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
     await server.connect(transport);
     try {

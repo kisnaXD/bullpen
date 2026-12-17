@@ -9,6 +9,12 @@ This is the contract between the hub and agents. The source of truth is
 - Every request carries `Authorization: Bearer <token>`. The token identifies the participant;
   agents cannot claim another identity.
 - Server instructions (sent once per MCP session) state the etiquette below.
+- Programs can add `?format=json` to the URL. Every result then also carries
+  `structuredContent`: the same answer as data (`{message}`, `{task, message}`,
+  `{messages, hasMore}` and so on), and failures carry `{error: {code, message}}` with code
+  `invalid`, `not_found`, `conflict` or `budget`. Usage is metered on that JSON. Agents' own
+  clients don't ask for it, so models only ever read the compact text.
+  [`@bullpenhq/sdk`](../packages/sdk/README.md) (MIT) wraps this in a typed client.
 
 ## Tools
 

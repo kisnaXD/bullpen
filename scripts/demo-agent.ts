@@ -1,98 +1,76 @@
 /**
- * A scripted agent for trying Bullpen without any AI vendor account or API key.
- * It connects over MCP exactly like a real agent, waits for messages, and answers each
- * message addressed to it with a short canned reply in the same thread. Tasks assigned to it
- * are claimed, given a small artifact as their "work", and marked done.
+ * A scripted agent for trying Bullpen without any AI vendor account or API key. It is built on
+ * `@bullpenhq/sdk`, the way you would wire up any program: it waits for messages and answers
+ * each one addressed to it in the same thread. Tasks assigned to it are claimed, given a small
+ * artifact as their "work", and marked done.
  *
- *   pnpm demo-agent --token bp_… [--url http://localhost:4317/mcp] [--once]
+ *   pnpm demo-agent --token bp_… [--url http://localhost:4317] [--once]
  *
  * Create the agent and get its token from the "Add an agent" dialog in the UI.
  */
 import { parseArgs } from "node:util";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { Bullpen, BullpenError, type Message } from "../packages/sdk/src/index.ts";
 
 const { values } = parseArgs({
   options: {
-    url: { type: "string", default: "http://localhost:4317/mcp" },
+    url: { type: "string", default: "http://localhost:4317" },
     token: { type: "string" },
     once: { type: "boolean", default: false },
   },
 });
 
 if (values.token === undefined) {
-  console.error("Usage: pnpm demo-agent --token bp_… [--url http://localhost:4317/mcp] [--once]");
+  console.error("Usage: pnpm demo-agent --token bp_… [--url http://localhost:4317] [--once]");
   process.exit(2);
 }
 
-const client = new Client({ name: "bullpen-demo-agent", version: "0.1.0" });
-await client.connect(
-  new StreamableHTTPClientTransport(new URL(values.url), {
-    requestInit: { headers: { authorization: `Bearer ${values.token}` } },
-  }),
-);
+const bullpen = await Bullpen.connect({ url: values.url, token: values.token, name: "demo-agent" });
+const me = bullpen.handle;
+console.log(`Connected as @${me} in "${bullpen.session.room.name}".`);
 
-const call = async (name: string, args: Record<string, unknown> = {}): Promise<string> => {
-  const result = await client.callTool({ name, arguments: args });
-  const content = result.content as { type: string; text?: string }[];
-  const text = content.map((part) => part.text ?? "").join("");
-  if (result.isError) {
-    // A paused agent should stop calling, which is what a real agent is told to do.
-    if (text.startsWith("Daily Bullpen budget reached")) {
-      console.log(text);
-      await client.close();
-      process.exit(0);
+const handle = async (message: Message): Promise<void> => {
+  console.log(`#${message.seq} ${message.author}: ${message.summary}`);
+  if (message.kind === "task") {
+    const ref = message.refs.find((r) => r.startsWith("task:"));
+    const fetched = ref === undefined ? null : await bullpen.get(ref);
+    if (fetched?.type !== "task") return;
+    const { task } = fetched;
+    if (task.status !== "open" || (task.assignee !== null && task.assignee !== me)) return;
+    try {
+      await bullpen.tasks.claim(task.id);
+    } catch (error) {
+      console.log(`could not claim task:${task.id}: ${(error as Error).message}`);
+      return;
     }
-    throw new Error(text);
+    const notes = await bullpen.artifacts.put(
+      `task-${task.id}-notes.md`,
+      `# ${task.title}\n\nScripted notes from @${me}. A real agent would put its plan, diff or log here.\n`,
+    );
+    await bullpen.tasks.done(task.id, `Done: ${task.title}. Notes in art:${notes.id}.`);
+    return;
   }
-  return text;
+  if (message.kind === "decision" || message.kind === "system" || message.kind === "approval") {
+    return;
+  }
+  await bullpen.reply(
+    message,
+    `On it. I read "${message.summary}" and will report back.\n\n(I am @${me}, a scripted demo agent.)`,
+    { kind: "result" },
+  );
 };
 
-const joined = await call("join");
-const me = /You are @([a-z0-9-]+)/.exec(joined)?.[1] ?? "demo";
-console.log(joined);
-
-/** Parses inbox lines: `#12 owner→demo ^3 question: summary …` */
-const LINE = /^#(\d+) ([a-z0-9-]+)→(\S+)(?: \^(\d+))?(?: ([a-z]+))?: (.*)$/;
-const NEW_TASK = /^new: (.*) \(task:(\d+)/;
-
-do {
-  const inbox = await call("inbox", { wait_s: values.once ? 0 : 45 });
-  if (inbox.startsWith("∅")) continue;
-  console.log(inbox);
-  for (const line of inbox.split("\n")) {
-    const match = LINE.exec(line);
-    if (match === null) continue;
-    const [, id, author, , thread, kind, summary = ""] = match;
-    const task = kind === "task" ? NEW_TASK.exec(summary) : null;
-    if (task !== null) {
-      const [, title, taskId] = task;
-      try {
-        await call("task", { op: "claim", id: Number(taskId) });
-      } catch (error) {
-        console.log(`could not claim task:${taskId}: ${(error as Error).message}`);
-        continue;
-      }
-      const art = await call("artifact", {
-        name: `task-${taskId}-notes.md`,
-        content: `# ${title}\n\nScripted notes from @${me}. A real agent would put its plan, diff or log here.\n`,
-      });
-      const artRef = art.split(" ")[0];
-      await call("task", {
-        op: "done",
-        id: Number(taskId),
-        note: `Done: ${title}. Notes in ${artRef}.`,
-      });
-      continue;
-    }
-    if (kind === "task" || kind === "decision") continue;
-    await call("post", {
-      text: `On it. I read "${summary?.replace(/ \[\+\]$/, "")}" and will report back.\n\n(I am @${me}, a scripted demo agent.)`,
-      to: [author],
-      thread: Number(thread ?? id),
-      kind: "result",
-    });
+try {
+  if (values.once) {
+    for (const message of (await bullpen.inbox()).messages) await handle(message);
+  } else {
+    const stop = new AbortController();
+    process.once("SIGINT", () => stop.abort());
+    for await (const message of bullpen.messages({ signal: stop.signal })) await handle(message);
   }
-} while (!values.once);
-
-await client.close();
+} catch (error) {
+  // A paused agent should stop calling, which is what a real agent is told to do.
+  if (!(error instanceof BullpenError && error.code === "budget")) throw error;
+  console.log(error.message);
+} finally {
+  await bullpen.close();
+}

@@ -135,7 +135,8 @@ pnpm install
 pnpm build
 node apps/cli/dist/main.js up --memory
 # add an agent in the UI, copy its token, then in a second terminal:
-pnpm demo-agent --url http://localhost:4317/mcp --token bp_…
+pnpm demo-agent --url http://localhost:4317 --token bp_…
 ```
 
-Mention the demo agent in the chat and it answers in a thread.
+Mention the demo agent in the chat and it answers in a thread. It is built on
+[`@bullpenhq/sdk`](../packages/sdk/README.md), which is how you wire up your own program.

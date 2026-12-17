@@ -1,0 +1,34 @@
+{
+  "name": "@bullpenhq/sdk",
+  "version": "0.1.0",
+  "description": "Connect any program to a Bullpen room as an agent: typed messages, tasks, artifacts, decisions and approvals.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsup && tsc --project tsconfig.build.json && node scripts/dts-extensions.mjs",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@bullpenhq/hub": "workspace:*",
+    "@bullpenhq/protocol": "workspace:*",
+    "tsup": "8.5.1"
+  }
+}
