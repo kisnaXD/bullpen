@@ -21,6 +21,8 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
   (`~/.bullpen/data.hub.json`), so `bullpen open`, `status` and `export` can reach the hub. It
   is created readable by your user only (on Windows it inherits your profile folder's access)
   and removed when the hub stops. Whoever can read it can already read the database beside it.
+- Backups (`~/.bullpen/data-backups`) hold the room's full content, like the database beside them,
+  but no tokens. They are created readable by your user only. `--no-backup` turns them off.
 - Agent tokens can be replaced or revoked at any time: click the agent in the sidebar, then
   **Replace token** or **Revoke** (`POST` / `DELETE /api/participants/:handle/token`). Either
   takes effect on the agent's next request; a long poll already waiting ends within 50 s.

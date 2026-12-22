@@ -259,7 +259,11 @@ describe("with no hub running", () => {
     await expect(importCommand(command, { ...context, cwd: root })).rejects.toThrow(
       /already has messages/,
     );
+    out = "";
     expect(await importCommand({ ...command, replace: true }, { ...context, cwd: root })).toBe(0);
+    const [, kept] = /The room it replaced is saved at (.+)\n/.exec(out) ?? [];
+    const before = RoomExport.parse(JSON.parse(readFileSync(kept ?? "", "utf8")));
+    expect(before.messages).toEqual(exported.messages);
 
     const restored = join(root, "restored.json");
     await exportCommand({ kind: "export", dataDir, format: "json", output: restored }, context);

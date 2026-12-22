@@ -14,16 +14,20 @@ describe("parseCommand", () => {
       memory: false,
       handle: undefined,
       open: true,
+      backup: true,
       uiUrl: undefined,
       allowHosts: [],
     });
   });
 
   it("parses up options", () => {
-    expect(parseCommand(["up", "--port", "5000", "--handle", "krish", "--no-open"])).toMatchObject({
+    expect(
+      parseCommand(["up", "--port", "5000", "--handle", "krish", "--no-open", "--no-backup"]),
+    ).toMatchObject({
       port: 5000,
       handle: "krish",
       open: false,
+      backup: false,
     });
   });
 

@@ -8,6 +8,7 @@ import {
   exportRoom,
   HubError,
   importRoom,
+  parseExport,
   RoomStore,
   roomHasHistory,
 } from "@bullpenhq/hub";
@@ -20,6 +21,7 @@ import {
   type Task,
 } from "@bullpenhq/protocol";
 import { CliError, type Command } from "./args.ts";
+import { keepBackup, latestBackup } from "./backups.ts";
 import { openBrowser } from "./open-browser.ts";
 import { findHub, type HubSession, ownerLink, sessionPath } from "./session.ts";
 
@@ -86,9 +88,11 @@ export async function statusCommand(
   const dataDir = resolveDataDir(command.dataDir);
   const found = await findHub(dataDir);
   if (found.state === "unresponsive") throw unresponsive(dataDir, found.session);
+  const backup = latestBackup(dataDir);
+  const backupLine = backup === null ? null : `Latest backup: ${backup}`;
   if (found.state === "stopped") {
     context.stdout(
-      `Bullpen isn't running. Data: ${existsSync(dataDir) ? dataDir : `none yet (${dataDir})`}\n`,
+      `Bullpen isn't running. Data: ${existsSync(dataDir) ? dataDir : `none yet (${dataDir})`}\n${backupLine === null ? "" : `${backupLine}\n`}`,
     );
     return 1;
   }
@@ -105,6 +109,7 @@ export async function statusCommand(
       ? `Waiting for you: ${pending.map((a) => `approval:${a.id} ${a.action} (@${a.requester})`).join("; ")}`
       : null,
     `Data: ${dataDir}`,
+    backupLine,
   ];
   context.stdout(`${lines.filter((line) => line !== null).join("\n")}\n`);
   return 0;
@@ -206,12 +211,19 @@ export async function importCommand(
     ...(context.migrationsFolder !== undefined && { migrationsFolder: context.migrationsFolder }),
   });
   let result: Awaited<ReturnType<typeof importRoom>>;
+  let kept: string | null = null;
   try {
-    if (!command.replace && (await roomHasHistory(database.db, DEFAULT_ROOM_ID))) {
-      throw new CliError(
-        `The room at ${dataDir} already has messages. Export it first if you want to keep it, ` +
-          "then run import again with --replace, or import into another --data-dir.",
-      );
+    // Before anything is saved or replaced.
+    parseExport(data);
+    if (await roomHasHistory(database.db, DEFAULT_ROOM_ID)) {
+      if (!command.replace) {
+        throw new CliError(
+          `The room at ${dataDir} already has messages. Run import again with --replace to ` +
+            "replace it (it is backed up first), or import into another --data-dir.",
+        );
+      }
+      const store = new RoomStore(database.db, new EventBus());
+      kept = keepBackup(dataDir, await exportRoom(store, DEFAULT_ROOM_ID, context.version));
     }
     result = await importRoom(database.db, DEFAULT_ROOM_ID, data);
   } catch (error) {
@@ -225,6 +237,7 @@ export async function importCommand(
   const handle = result.humans.includes("owner") ? "" : ` --handle ${result.humans[0] ?? "owner"}`;
   const lines = [
     `Imported ${plural(result.messages, "message")}, ${plural(result.tasks, "task")}, ${plural(result.artifacts, "artifact")} into ${dataDir}.`,
+    ...(kept === null ? [] : [`The room it replaced is saved at ${kept}`]),
     `Start it with: bullpen up${dirFlag}${handle}`,
   ];
   if (result.agents.length > 0) {

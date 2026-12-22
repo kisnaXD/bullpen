@@ -14,7 +14,7 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.16).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.17).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
@@ -125,8 +125,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   and the agent dialog.
 - **v0.15:** etiquette enforced: agents' "ok"/"thanks" posts are refused, and agents
   replying in a long thread are asked to summarize it.
-- **v0.16 (now):** `bullpen import` restores a room from an export: backups, and moving a room
+- **v0.16:** `bullpen import` restores a room from an export: backups, and moving a room
   to another machine.
+- **v0.17 (now):** daily backups kept automatically while the hub runs, and before an import
+  replaces a room.
 
 ## Documentation
 

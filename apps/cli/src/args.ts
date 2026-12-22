@@ -21,6 +21,7 @@ Options for "up"
   --memory            Keep everything in memory; nothing is written to disk
   --handle <name>     Your handle in the room (default "owner")
   --no-open           Do not open the browser
+  --no-backup         Do not keep daily backups of the room beside its data
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
 
@@ -30,7 +31,8 @@ Options for "open", "status", "export", "import" and "doctor"
   --format <f>        export: json (default) or md
   -o, --output <path> export: where to write; - for stdout. Default: bullpen-<room>-<date>.<f>
                       here, never overwriting. Works whether or not the hub is running.
-  --replace           import: replace a room that already has messages. Stop the hub first.
+  --replace           import: replace a room that already has messages, after backing it
+                      up. Stop the hub first.
 
 Options for "run"
   --agent <preset>    ${PRESETS.map((p) => p.id).join(", ")}. Arguments after -- are added to it.
@@ -62,6 +64,7 @@ export type Command =
       memory: boolean;
       handle: string | undefined;
       open: boolean;
+      backup: boolean;
       /** Development only: the UI is served by Vite at this URL instead of by the hub. */
       uiUrl: string | undefined;
       allowHosts: string[];
@@ -121,6 +124,7 @@ export function parseCommand(
       memory: { type: "boolean" },
       handle: { type: "string" },
       "no-open": { type: "boolean" },
+      "no-backup": { type: "boolean" },
       "ui-url": { type: "string" },
       "allow-host": { type: "string", multiple: true },
       agent: { type: "string" },
@@ -206,6 +210,7 @@ export function parseCommand(
     memory: values.memory ?? false,
     handle: values.handle,
     open: !values["no-open"],
+    backup: !values["no-backup"],
     uiUrl: values["ui-url"],
     allowHosts,
   };

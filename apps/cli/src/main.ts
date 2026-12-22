@@ -2,10 +2,11 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startHub } from "@bullpenhq/hub";
+import { exportRoom, startHub } from "@bullpenhq/hub";
 import { RunnerError } from "@bullpenhq/runner";
 import pkg from "../package.json" with { type: "json" };
 import { CliError, HELP, parseCommand, UsageError } from "./args.ts";
+import { type BackupSchedule, backupsDir, scheduleBackups } from "./backups.ts";
 import {
   type CommandContext,
   exportCommand,
@@ -91,6 +92,17 @@ async function main(argv: readonly string[]): Promise<number> {
     // Also on a crash or process.exit(), so the next start isn't told a hub is running.
     process.once("exit", () => removeSession(owned, process.pid));
   }
+  let backups: BackupSchedule | undefined;
+  if (dataDir !== undefined && command.backup) {
+    backups = scheduleBackups({
+      dataDir,
+      read: () => exportRoom(hub.store, hub.roomId, pkg.version),
+      onError: (error) =>
+        process.stderr.write(
+          `bullpen: backup failed: ${error instanceof Error ? error.message : String(error)}\n`,
+        ),
+    });
+  }
   const link = ownerLink(session);
   process.stdout.write(
     [
@@ -100,6 +112,9 @@ async function main(argv: readonly string[]): Promise<number> {
       `  Open the group chat:  ${link}`,
       `  MCP endpoint:         ${hub.url}/mcp`,
       `  Data:                 ${dataDir ?? "in memory (lost on exit)"}`,
+      ...(dataDir !== undefined && backups !== undefined
+        ? [`  Backups:              ${backupsDir(dataDir)}`]
+        : []),
       ...(command.allowHosts.length > 0
         ? [
             `  Also answering to:    ${command.allowHosts.join(", ")} (anyone reaching these needs a token)`,
@@ -119,8 +134,13 @@ async function main(argv: readonly string[]): Promise<number> {
       if (stopping) return;
       stopping = true;
       process.stdout.write("\n  Stopping…\n");
-      if (dataDir !== undefined) removeSession(dataDir, process.pid);
-      hub.close().then(resolveShutdown, (error: unknown) => {
+      // The session file stays until the database is closed (see the exit handler above), so
+      // nothing else opens the data during the last backup.
+      const close = async () => {
+        await backups?.stop();
+        await hub.close();
+      };
+      close().then(resolveShutdown, (error: unknown) => {
         console.error(error);
         resolveShutdown();
       });

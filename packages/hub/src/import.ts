@@ -27,8 +27,8 @@ export async function roomHasHistory(db: Database, roomId: string): Promise<bool
 /**
  * Restores an export (`bullpen-export`) as room `roomId`, replacing whatever the room held,
  * in one transaction. Exports carry no tokens, so every participant comes back without one:
- * the owner gets a token when the hub starts, agents get theirs from "Replace token" in the
- * chat. Agents' read cursors start at the end, so nobody re-reads the whole history.
+ * the owner gets a token when the hub starts, agents get theirs from "Issue a new token" in
+ * the chat. Agents' read cursors start at the end, so nobody re-reads the whole history.
  *
  * `data` is validated here; anything else throws a HubError("invalid").
  */
@@ -37,19 +37,8 @@ export async function importRoom(
   roomId: string,
   data: unknown,
 ): Promise<ImportResult> {
-  const parsed = RoomExport.safeParse(data);
-  if (!parsed.success) {
-    const version = (data as { version?: unknown } | null)?.version;
-    const format = (data as { format?: unknown } | null)?.format;
-    throw new HubError(
-      "invalid",
-      format === EXPORT_FORMAT && typeof version === "number"
-        ? `This export is version ${version}; this Bullpen reads version ${EXPORT_VERSION}.`
-        : `Not a Bullpen export: ${parsed.error.issues[0]?.message ?? "unreadable"}.`,
-    );
-  }
-  const room = parsed.data;
-  const lastSeq = Math.max(0, ...room.messages.map((m) => m.seq));
+  const room = parseExport(data);
+  const lastSeq = highest(room.messages.map((m) => m.seq));
 
   await db.transaction(async (tx) => {
     // Deleting the room cascades to everything in it.
@@ -59,8 +48,8 @@ export async function importRoom(
       name: room.room.name,
       charter: room.room.charter,
       lastSeq,
-      lastTaskId: Math.max(0, ...room.tasks.map((t) => t.id)),
-      lastApprovalId: Math.max(0, ...room.approvals.map((a) => a.id)),
+      lastTaskId: highest(room.tasks.map((t) => t.id)),
+      lastApprovalId: highest(room.approvals.map((a) => a.id)),
     });
 
     await insertAll(
@@ -125,6 +114,27 @@ export async function importRoom(
     agents: active.filter((p) => p.kind === "agent").map((p) => p.handle),
     humans: active.filter((p) => p.kind === "human").map((p) => p.handle),
   };
+}
+
+/** `data` as an export, or a HubError("invalid") saying what is wrong with it. */
+export function parseExport(data: unknown): RoomExport {
+  const parsed = RoomExport.safeParse(data);
+  if (!parsed.success) {
+    const version = (data as { version?: unknown } | null)?.version;
+    const format = (data as { format?: unknown } | null)?.format;
+    throw new HubError(
+      "invalid",
+      format === EXPORT_FORMAT && typeof version === "number"
+        ? `This export is version ${version}; this Bullpen reads version ${EXPORT_VERSION}.`
+        : `Not a Bullpen export: ${parsed.error.issues[0]?.message ?? "unreadable"}.`,
+    );
+  }
+  return parsed.data;
+}
+
+/** `Math.max(...ids)` overflows the call stack on a room with very many messages. */
+function highest(ids: readonly number[]): number {
+  return ids.reduce((max, id) => Math.max(max, id), 0);
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: one helper over several drizzle tables

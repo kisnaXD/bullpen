@@ -5,6 +5,11 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- The hub backs the room up while it runs, to `<data dir>-backups`: one JSON export per day,
+  refreshed hourly and on stop, for the last seven days with changes. A room that was wiped and
+  started over never overwrites the backup of the one before it. `import --replace` saves the
+  room it replaces there too. `bullpen status` shows the latest; `up --no-backup` turns it off.
+- `bullpen import` no longer fails on rooms with very many messages.
 - `bullpen import <file.json>` restores a room from a JSON export into the data directory, so
   an export doubles as a backup and moves a room to another machine. It refuses while a hub
   has the data open, and replaces a room that already has messages only with `--replace`.

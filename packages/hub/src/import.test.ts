@@ -80,6 +80,19 @@ describe("room import", () => {
     expect(restored.tasks).toHaveLength(1);
   });
 
+  it("restores a very long history", { timeout: 120_000 }, async () => {
+    const [first] = original.messages;
+    if (first === undefined) throw new Error("no messages");
+    const messages = Array.from({ length: 150_000 }, (_, i) => ({ ...first, seq: i + 1 }));
+    const big = await openLocalDatabase({});
+    try {
+      const result = await importRoom(big.db, "main", { ...original, messages });
+      expect(result.messages).toBe(150_000);
+    } finally {
+      await big.close();
+    }
+  });
+
   it("refuses files that aren't exports, or are from another version", async () => {
     await expect(importRoom(target.db, "main", { hello: 1 })).rejects.toThrow(
       /Not a Bullpen export/,
