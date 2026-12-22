@@ -42,6 +42,21 @@ describe("parseCommand", () => {
     );
   });
 
+  it("parses import", () => {
+    expect(parseCommand(["import", "room.json", "--data-dir", "d", "--replace"])).toEqual({
+      kind: "import",
+      dataDir: "d",
+      file: "room.json",
+      replace: true,
+    });
+    expect(parseCommand(["import", "room.json"])).toMatchObject({ replace: false });
+    expect(() => parseCommand(["import"])).toThrow(/needs the export file/);
+    expect(() => parseCommand(["import", "a.json", "b.json"])).toThrow(
+      /Unexpected argument "b.json"/,
+    );
+    expect(() => parseCommand(["export", "--replace"])).toThrow(/--replace is for import/);
+  });
+
   it("rejects bad input with a usage error", () => {
     expect(() => parseCommand(["down"])).toThrow(UsageError);
     expect(() => parseCommand(["up", "--port", "abc"])).toThrow(/--port/);

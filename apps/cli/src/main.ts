@@ -9,6 +9,7 @@ import { CliError, HELP, parseCommand, UsageError } from "./args.ts";
 import {
   type CommandContext,
   exportCommand,
+  importCommand,
   openCommand,
   resolveDataDir,
   statusCommand,
@@ -48,6 +49,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command.kind === "open") return openCommand(command, context);
   if (command.kind === "status") return statusCommand(command, context);
   if (command.kind === "export") return exportCommand(command, context);
+  if (command.kind === "import") return importCommand(command, context);
   if (command.kind === "doctor") return doctorCommand(command, context);
 
   let dataDir: string | undefined;

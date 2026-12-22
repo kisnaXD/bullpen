@@ -33,3 +33,6 @@ information.
 - A board snapshot per moment of the replay isn't available.
 - Exporting from the terminal while the hub runs needs the owner token. Since v0.8,
   `bullpen export` reads it from the hub's session file.
+- Since v0.16, `bullpen import` restores an export into a data directory, which makes exports
+  backups too. Without tokens, every restored agent needs a new one; that is the point of
+  leaving them out.

@@ -10,6 +10,7 @@ Usage
   bullpen open             Open the running hub's group chat again (new link not needed)
   bullpen status           Is the hub running? The room at a glance
   bullpen export [options] Save the room as JSON (re-openable for replay) or Markdown
+  bullpen import <file>    Restore a room from a JSON export, e.g. on a new machine
   bullpen doctor           Check the hub, the room and every agent set up on this machine
   bullpen --version        Print the version
   bullpen --help           Show this help
@@ -23,12 +24,13 @@ Options for "up"
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
 
-Options for "open", "status", "export" and "doctor"
+Options for "open", "status", "export", "import" and "doctor"
   --data-dir <path>   The room's data, as given to "up" (default ~/.bullpen/data)
   --print             open: print the link instead of opening a browser
   --format <f>        export: json (default) or md
   -o, --output <path> export: where to write; - for stdout. Default: bullpen-<room>-<date>.<f>
                       here, never overwriting. Works whether or not the hub is running.
+  --replace           import: replace a room that already has messages. Stop the hub first.
 
 Options for "run"
   --agent <preset>    ${PRESETS.map((p) => p.id).join(", ")}. Arguments after -- are added to it.
@@ -45,6 +47,7 @@ Options for "run"
 
 Examples
   bullpen export --format md -o notes/launch-week.md
+  bullpen import bullpen-main-2026-12-17.json --data-dir ~/rooms/launch
   BULLPEN_TOKEN=bp_… bullpen run --agent claude -- --permission-mode acceptEdits
   bullpen run --token bp_… --worktree -- my-agent --task {prompt}
 `;
@@ -66,6 +69,7 @@ export type Command =
   | { kind: "open"; dataDir: string | undefined; print: boolean }
   | { kind: "status"; dataDir: string | undefined }
   | { kind: "doctor"; dataDir: string | undefined }
+  | { kind: "import"; dataDir: string | undefined; file: string; replace: boolean }
   | {
       kind: "export";
       dataDir: string | undefined;
@@ -95,7 +99,7 @@ export class UsageError extends Error {}
 /** A command that could not do its job; reported without a stack trace. */
 export class CliError extends Error {}
 
-const COMMANDS = ["up", "run", "open", "status", "export", "doctor"] as const;
+const COMMANDS = ["up", "run", "open", "status", "export", "import", "doctor"] as const;
 
 export function parseCommand(
   argv: readonly string[],
@@ -130,6 +134,7 @@ export function parseCommand(
       print: { type: "boolean" },
       format: { type: "string" },
       output: { type: "string", short: "o" },
+      replace: { type: "boolean" },
     },
   });
 
@@ -140,6 +145,15 @@ export function parseCommand(
   if (command === undefined) return { kind: "help" };
   if (!COMMANDS.some((known) => known === command)) {
     throw new UsageError(`Unknown command "${command}". Run bullpen --help.`);
+  }
+  if (values.replace && command !== "import") throw new UsageError("--replace is for import.");
+  if (command === "import") {
+    const [file, extra] = rest;
+    if (file === undefined)
+      throw new UsageError("import needs the export file: bullpen import <file>");
+    if (extra !== undefined) throw new UsageError(`Unexpected argument "${extra}".`);
+    if (passthrough.length > 0) throw new UsageError('"import" takes no arguments after --.');
+    return { kind: "import", dataDir: values["data-dir"], file, replace: values.replace ?? false };
   }
   if (rest.length > 0) throw new UsageError(`Unexpected argument "${rest[0]}".`);
   if (command === "run") return parseRun(values, passthrough, env);

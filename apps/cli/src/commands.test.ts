@@ -9,6 +9,7 @@ import {
   type CommandContext,
   exportCommand,
   formatUptime,
+  importCommand,
   openCommand,
   statusCommand,
 } from "./commands.ts";
@@ -197,6 +198,15 @@ describe("with a running hub", () => {
     ).rejects.toThrow(/already exists/);
   });
 
+  it("import refuses while the hub has the data open", async () => {
+    await expect(
+      importCommand(
+        { kind: "import", dataDir: sharedData, file: "x.json", replace: true },
+        context,
+      ),
+    ).rejects.toThrow(/Stop it \(Ctrl\+C\), then import/);
+  });
+
   it("export writes Markdown to stdout", async () => {
     await exportCommand(
       { kind: "export", dataDir: sharedData, format: "md", output: "-" },
@@ -223,6 +233,53 @@ describe("with no hub running", () => {
     const transcript = readFileSync(output, "utf8");
     expect(transcript).toContain("@claude plan the launch");
     expect(transcript).toContain("npm publish");
+  });
+
+  it("import restores an export, and replaces a room only when asked", {
+    timeout: SLOW,
+  }, async () => {
+    const file = join(root, "room.json");
+    await exportCommand(
+      { kind: "export", dataDir: sharedData, format: "json", output: file },
+      context,
+    );
+    const exported = RoomExport.parse(JSON.parse(readFileSync(file, "utf8")));
+
+    out = "";
+    const command = { kind: "import", dataDir, file: "room.json", replace: false } as const;
+    expect(await importCommand(command, { ...context, cwd: root })).toBe(0);
+    expect(out.split("\n")).toEqual([
+      `Imported ${exported.messages.length} messages, 1 task, 0 artifacts into ${dataDir}.`,
+      `Start it with: bullpen up --data-dir ${dataDir}`,
+      "Exports carry no tokens: give @claude a new one with Issue a new token in each agent's " +
+        "dialog, then paste the new setup into its client.",
+      "",
+    ]);
+
+    await expect(importCommand(command, { ...context, cwd: root })).rejects.toThrow(
+      /already has messages/,
+    );
+    expect(await importCommand({ ...command, replace: true }, { ...context, cwd: root })).toBe(0);
+
+    const restored = join(root, "restored.json");
+    await exportCommand({ kind: "export", dataDir, format: "json", output: restored }, context);
+    const data = RoomExport.parse(JSON.parse(readFileSync(restored, "utf8")));
+    expect(data.messages).toEqual(exported.messages);
+    expect(data.tasks).toEqual(exported.tasks);
+  });
+
+  it("import explains files it can't read", async () => {
+    const markdown = join(root, "room.md");
+    writeFileSync(markdown, "# Bullpen\n");
+    await expect(
+      importCommand({ kind: "import", dataDir, file: markdown, replace: false }, context),
+    ).rejects.toThrow(/isn't JSON/);
+    await expect(
+      importCommand(
+        { kind: "import", dataDir, file: join(root, "nope.json"), replace: false },
+        context,
+      ),
+    ).rejects.toThrow(/no file at/);
   });
 
   it("export explains a missing data dir", async () => {

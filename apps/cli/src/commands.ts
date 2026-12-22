@@ -1,8 +1,16 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { openLocalDatabase } from "@bullpenhq/db";
-import { DEFAULT_ROOM_ID, EventBus, exportRoom, RoomStore } from "@bullpenhq/hub";
+import {
+  DEFAULT_ROOM_ID,
+  EventBus,
+  exportRoom,
+  HubError,
+  importRoom,
+  RoomStore,
+  roomHasHistory,
+} from "@bullpenhq/hub";
 import {
   type Approval,
   formatTranscript,
@@ -159,6 +167,73 @@ export async function exportCommand(
     throw error;
   }
   context.stdout(`Exported ${counts} to ${path}\n`);
+  return 0;
+}
+
+/**
+ * `bullpen import`: restores an export into the data directory. Runs only while no hub has the
+ * data open, and replaces a room with history only when asked to.
+ */
+export async function importCommand(
+  command: Extract<Command, { kind: "import" }>,
+  context: CommandContext,
+): Promise<number> {
+  const dataDir = resolveDataDir(command.dataDir);
+  const found = await findHub(dataDir);
+  if (found.state === "unresponsive") throw unresponsive(dataDir, found.session);
+  if (found.state === "running") {
+    throw new CliError(
+      `Bullpen is running on this data at ${found.session.url}. Stop it (Ctrl+C), then import.`,
+    );
+  }
+
+  const path = resolve(context.cwd, command.file);
+  let data: unknown;
+  try {
+    data = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new CliError(
+      code === "ENOENT"
+        ? `There is no file at ${path}.`
+        : `${path} isn't JSON. Import reads exports made with --format json, not Markdown.`,
+    );
+  }
+
+  mkdirSync(dataDir, { recursive: true });
+  const database = await openLocalDatabase({
+    dataDir,
+    ...(context.migrationsFolder !== undefined && { migrationsFolder: context.migrationsFolder }),
+  });
+  let result: Awaited<ReturnType<typeof importRoom>>;
+  try {
+    if (!command.replace && (await roomHasHistory(database.db, DEFAULT_ROOM_ID))) {
+      throw new CliError(
+        `The room at ${dataDir} already has messages. Export it first if you want to keep it, ` +
+          "then run import again with --replace, or import into another --data-dir.",
+      );
+    }
+    result = await importRoom(database.db, DEFAULT_ROOM_ID, data);
+  } catch (error) {
+    if (error instanceof HubError) throw new CliError(error.message);
+    throw error;
+  } finally {
+    await database.close();
+  }
+
+  const dirFlag = command.dataDir === undefined ? "" : ` --data-dir ${command.dataDir}`;
+  const handle = result.humans.includes("owner") ? "" : ` --handle ${result.humans[0] ?? "owner"}`;
+  const lines = [
+    `Imported ${plural(result.messages, "message")}, ${plural(result.tasks, "task")}, ${plural(result.artifacts, "artifact")} into ${dataDir}.`,
+    `Start it with: bullpen up${dirFlag}${handle}`,
+  ];
+  if (result.agents.length > 0) {
+    lines.push(
+      `Exports carry no tokens: give ${result.agents.map((a) => `@${a}`).join(", ")} a new one ` +
+        "with Issue a new token in each agent's dialog, then paste the new setup into its client.",
+    );
+  }
+  context.stdout(`${lines.join("\n")}\n`);
   return 0;
 }
 

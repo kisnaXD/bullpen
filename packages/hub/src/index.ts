@@ -9,5 +9,6 @@ export {
   type RunningHub,
   startHub,
 } from "./hub.ts";
+export { type ImportResult, importRoom, roomHasHistory } from "./import.ts";
 export { MCP_SERVER_NAME } from "./mcp.ts";
 export { RoomStore } from "./store.ts";
