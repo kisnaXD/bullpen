@@ -259,11 +259,13 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.get("/api/messages", async (c) => {
     const limit = z.coerce.number().int().min(1).max(500).catch(200).parse(c.req.query("limit"));
-    const after = c.req.query("after");
+    const Seq = z.coerce.number().int().min(0).optional();
+    const after = Seq.parse(c.req.query("after"));
+    const before = Seq.parse(c.req.query("before"));
     const messages =
       after === undefined
-        ? await store.listRecentMessages(roomId, limit)
-        : await store.listMessagesAfter(roomId, z.coerce.number().int().min(0).parse(after), limit);
+        ? await store.listRecentMessages(roomId, limit, before)
+        : await store.listMessagesAfter(roomId, after, limit);
     return c.json({ messages });
   });
 

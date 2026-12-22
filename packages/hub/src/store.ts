@@ -11,7 +11,7 @@ import {
   type PostInput,
   type ThreadView,
 } from "@bullpenhq/protocol";
-import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import { ApprovalStore } from "./approvals.ts";
 import { ArtifactStore } from "./artifacts.ts";
 import type { EventBus } from "./bus.ts";
@@ -328,12 +328,17 @@ export class RoomStore {
     return rows.map(toMessage);
   }
 
-  /** The most recent `limit` messages, in ascending order. */
-  async listRecentMessages(roomId: string, limit: number): Promise<Message[]> {
+  /** The most recent `limit` messages, or those just before `beforeSeq`, in ascending order. */
+  async listRecentMessages(roomId: string, limit: number, beforeSeq?: number): Promise<Message[]> {
     const rows = await this.db
       .select()
       .from(messages)
-      .where(eq(messages.roomId, roomId))
+      .where(
+        and(
+          eq(messages.roomId, roomId),
+          beforeSeq === undefined ? undefined : lt(messages.seq, beforeSeq),
+        ),
+      )
       .orderBy(desc(messages.seq))
       .limit(limit);
     return rows.map(toMessage).reverse();

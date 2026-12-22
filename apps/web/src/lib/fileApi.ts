@@ -71,6 +71,8 @@ export function createFileApi(data: RoomExport): Api {
   return {
     room: () => Promise.resolve(snapshot),
     recentMessages: () => Promise.resolve(data.messages),
+    // An export is loaded whole, so there is never anything before it.
+    messagesBefore: () => Promise.resolve([]),
     thread: (seq: number) => {
       const view = threadOf(data.messages, seq);
       return view === null ? Promise.reject(new Error("No such message.")) : Promise.resolve(view);

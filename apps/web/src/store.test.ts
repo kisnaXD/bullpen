@@ -155,3 +155,75 @@ describe("live events", () => {
     expect(useBullpen.getState().threadOpen).toBe(64);
   });
 });
+
+describe("history", () => {
+  /** A hub whose room holds messages 1 to `last`, of which it first hands out the latest 200. */
+  function longRoom(last: number) {
+    const all = Array.from({ length: last }, (_, i) => message(i + 1));
+    const before = vi.fn(async (seq: number, limit = 200) =>
+      all.filter((m) => m.seq < seq).slice(-limit),
+    );
+    return { before, hub: fakeHub({ messages: all.slice(-200), before }) };
+  }
+  const seqs = () => useBullpen.getState().messages.map((m) => m.seq);
+  const upTo = (last: number, from = 1) =>
+    Array.from({ length: last - from + 1 }, (_, i) => from + i);
+
+  it("loads older messages page by page until the room's first", async () => {
+    const { hub, before } = longRoom(450);
+    await openWith("bp_one", hub);
+    expect(useBullpen.getState().history.complete).toBe(false);
+    // Two scroll events while one page loads ask for it once.
+    await Promise.all([useBullpen.getState().loadOlder(), useBullpen.getState().loadOlder()]);
+    expect(before).toHaveBeenCalledTimes(1);
+    expect(seqs()).toEqual(upTo(450, 51));
+    await useBullpen.getState().loadOlder();
+    expect(seqs()).toEqual(upTo(450));
+    expect(useBullpen.getState().history).toMatchObject({ complete: true, loading: false });
+    await useBullpen.getState().loadOlder();
+    expect(before).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps messages that arrive while a page loads", async () => {
+    const { hub } = longRoom(250);
+    await openWith("bp_one", hub);
+    const page = useBullpen.getState().loadOlder();
+    hub.emit({ type: "message.posted", message: message(251) });
+    await page;
+    expect(seqs()).toEqual(upTo(251));
+  });
+
+  it("replays from the first message, not the first one loaded", async () => {
+    const { hub } = longRoom(1300);
+    await openWith("bp_one", hub);
+    await useBullpen.getState().startReplay();
+    expect(seqs()).toEqual(upTo(1300));
+    expect(useBullpen.getState().replay).toMatchObject({ cursor: 0, playing: true });
+  });
+
+  it("reports a failure and can try again", async () => {
+    const { hub, before } = longRoom(250);
+    before.mockRejectedValueOnce(new Error("hub down"));
+    await openWith("bp_one", hub);
+    await useBullpen.getState().startReplay();
+    expect(useBullpen.getState().history).toMatchObject({ loading: false, error: "hub down" });
+    expect(useBullpen.getState().replay).toBeNull();
+    await useBullpen.getState().loadOlder();
+    expect(seqs()).toEqual(upTo(250));
+    expect(useBullpen.getState().history.error).toBeNull();
+  });
+
+  it("drops a page that arrives after another room was opened", async () => {
+    let release: (messages: ReturnType<typeof message>[]) => void = () => undefined;
+    const slow = fakeHub({
+      messages: [message(5)],
+      before: () => new Promise((resolve) => (release = resolve)),
+    });
+    await openWith("bp_one", slow);
+    const page = useBullpen.getState().loadOlder();
+    await openWith("bp_two", fakeHub({ messages: [message(1, { body: "other room" })] }));
+    release([message(4)]);
+    await page;
+    expect(useBullpen.getState().messages.map((m) => m.body)).toEqual(["other room"]);
+  });
+});

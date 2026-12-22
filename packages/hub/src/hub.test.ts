@@ -189,7 +189,19 @@ describe("MCP gateway", () => {
     expect(await usageOf()).toMatchObject({ calls: 1 });
 
     const recent = await api("/api/messages?limit=5");
-    const { messages } = (await recent.json()) as { messages: { author: string; body: string }[] };
+    const { messages } = (await recent.json()) as {
+      messages: { seq: number; author: string; body: string }[];
+    };
+    // Paging back: the ones right before a message, oldest first, down to the room's first.
+    const last = messages.at(-1)?.seq ?? 0;
+    const page = async (query: string) => {
+      const body = (await (await api(`/api/messages?${query}`)).json()) as typeof recentPage;
+      return body.messages.map((m) => m.seq);
+    };
+    const recentPage = { messages };
+    expect(await page(`limit=2&before=${last}`)).toEqual([last - 2, last - 1]);
+    expect(await page("limit=5&before=3")).toEqual([1, 2]);
+    expect(await page("before=1")).toEqual([]);
     expect(messages.at(-1)).toMatchObject({ author: "bullpen" });
     expect(messages.at(-1)?.body).toContain("gemini reached its daily budget");
 

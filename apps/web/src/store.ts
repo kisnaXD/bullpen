@@ -50,7 +50,14 @@ interface State {
   version: string;
   participants: Participant[];
   presence: Record<string, PresenceStatus>;
+  /** The latest messages, back to wherever the reader has scrolled; see `history`. */
   messages: Message[];
+  history: {
+    /** Whether `messages` starts at the room's first message. */
+    complete: boolean;
+    loading: boolean;
+    error: string | null;
+  };
   tasks: Task[];
   decisions: StateEntry[];
   artifacts: ArtifactMeta[];
@@ -70,7 +77,10 @@ interface State {
   init: () => Promise<void>;
   /** Opens an export file in place of a live room. Throws when the file is not one. */
   openExport: (file: File) => Promise<void>;
-  startReplay: () => void;
+  /** Loads the messages before the oldest one loaded. Failures end up in `history.error`. */
+  loadOlder: (limit?: number) => Promise<void>;
+  /** Replays from the room's first message, loading the ones not loaded yet. */
+  startReplay: () => Promise<void>;
   setReplay: (patch: Partial<Replay>) => void;
   stopReplay: () => void;
   apply: (event: HubEvent) => void;
@@ -92,6 +102,12 @@ export const useReadOnly = (): boolean => useBullpen((s) => s.source === "file")
 
 let stopEvents: (() => void) | null = null;
 
+/** Messages per request when loading the whole history for a replay (the hub's maximum). */
+const REPLAY_PAGE = 500;
+
+/** The page of older messages being loaded, so scrolling and a replay never load it twice. */
+let olderPage: { api: Api; done: Promise<void> } | null = null;
+
 /** Tells you, while the tab is in the background, when an agent needs you. */
 const attention = new Attention((target) => {
   const state = useBullpen.getState();
@@ -99,7 +115,7 @@ const attention = new Attention((target) => {
   else state.jumpTo(target.seq, target.thread);
 });
 
-export const useBullpen = create<State>()((set) => ({
+export const useBullpen = create<State>()((set, get) => ({
   phase: "loading",
   error: null,
   source: "hub",
@@ -113,6 +129,7 @@ export const useBullpen = create<State>()((set) => ({
   participants: [],
   presence: {},
   messages: [],
+  history: { complete: true, loading: false, error: null },
   tasks: [],
   decisions: [],
   artifacts: [],
@@ -154,7 +171,45 @@ export const useBullpen = create<State>()((set) => ({
     await load(createFileApi(data), null);
   },
 
-  startReplay: () => set({ replay: { cursor: 0, playing: true, speed: 5 } }),
+  loadOlder: (limit) => {
+    const { api, history, messages } = get();
+    const first = messages[0];
+    if (api === null || history.complete || first === undefined) return Promise.resolve();
+    if (olderPage?.api === api) return olderPage.done;
+
+    set({ history: { complete: false, loading: true, error: null } });
+    const load = async () => {
+      try {
+        const older = await api.messagesBefore(first.seq, limit);
+        // Another room was opened meanwhile: this page isn't part of it.
+        if (get().api !== api) return;
+        const messages = [...older, ...get().messages];
+        set({
+          messages,
+          history: { complete: isComplete(messages, older), loading: false, error: null },
+        });
+      } catch (cause) {
+        if (get().api !== api) return;
+        const error = cause instanceof Error ? cause.message : String(cause);
+        set({ history: { complete: false, loading: false, error } });
+      } finally {
+        if (olderPage?.api === api) olderPage = null;
+      }
+    };
+    const page = { api, done: Promise.resolve() };
+    olderPage = page;
+    page.done = load();
+    return page.done;
+  },
+
+  startReplay: async () => {
+    const { api } = get();
+    while (!get().history.complete) {
+      await get().loadOlder(REPLAY_PAGE);
+      if (get().api !== api || get().history.error !== null) return;
+    }
+    set({ replay: { cursor: 0, playing: true, speed: 5 } });
+  },
 
   setReplay: (patch) =>
     set((state) => (state.replay === null ? state : { replay: { ...state.replay, ...patch } })),
@@ -274,6 +329,7 @@ async function load(api: Api, token: string | null): Promise<void> {
       approvals: snapshot.approvals,
       usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
       messages,
+      history: { complete: isComplete(messages), loading: false, error: null },
     });
   } catch (error) {
     if (stale()) return;
@@ -300,6 +356,11 @@ async function load(api: Api, token: string | null): Promise<void> {
     },
     onUnauthorized: signOut,
   });
+}
+
+/** Whether nothing comes before `messages`, given the page just loaded in front of them. */
+function isComplete(messages: readonly Message[], page: readonly Message[] = messages): boolean {
+  return page.length === 0 || (messages[0]?.seq ?? 1) <= 1;
 }
 
 function upsertTask(tasks: Task[], task: Task): Task[] {

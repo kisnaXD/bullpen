@@ -204,8 +204,18 @@ function SessionMenu() {
   const startReplay = useBullpen((s) => s.startReplay);
   const replaying = useBullpen((s) => s.replay !== null);
   const hasMessages = useBullpen((s) => s.messages.length > 0);
+  const [preparing, setPreparing] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const replay = async () => {
+    setPreparing(true);
+    try {
+      await startReplay();
+    } finally {
+      setPreparing(false);
+    }
+  };
 
   const download = async (format: "json" | "md") => {
     if (menu.current !== null) menu.current.open = false;
@@ -221,8 +231,8 @@ function SessionMenu() {
     <>
       <button
         type="button"
-        onClick={startReplay}
-        disabled={replaying || !hasMessages}
+        onClick={() => void replay()}
+        disabled={replaying || preparing || !hasMessages}
         className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-zinc-400 dark:hover:bg-zinc-800"
         title="Replay the conversation from the start"
       >

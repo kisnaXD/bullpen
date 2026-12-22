@@ -5,6 +5,9 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- UI: scrolling up loads older messages, back to the room's first; before, the chat stopped at
+  the latest 200. Replaying a live room starts at its first message instead of the oldest one
+  loaded. `GET /api/messages` takes `before` to page back.
 - The hub backs the room up while it runs, to `<data dir>-backups`: one JSON export per day,
   refreshed hourly and on stop, for the last seven days with changes. A room that was wiped and
   started over never overwrites the backup of the one before it. `import --replace` saves the

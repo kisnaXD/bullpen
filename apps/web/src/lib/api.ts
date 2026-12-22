@@ -96,6 +96,11 @@ export function createApi(token: string) {
     room: () => request<RoomSnapshot>("/api/room"),
     recentMessages: (limit = 200) =>
       request<{ messages: Message[] }>(`/api/messages?limit=${limit}`).then((r) => r.messages),
+    /** Up to `limit` messages right before `seq`, oldest first. Empty at the room's start. */
+    messagesBefore: (seq: number, limit = 200) =>
+      request<{ messages: Message[] }>(`/api/messages?limit=${limit}&before=${seq}`).then(
+        (r) => r.messages,
+      ),
     post: (input: PostInput) =>
       request<{ message: Message }>("/api/messages", {
         method: "POST",

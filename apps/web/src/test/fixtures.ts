@@ -76,13 +76,18 @@ export interface FakeHub {
 }
 
 export function fakeHub(
-  options: { room?: () => Promise<RoomSnapshot>; messages?: Message[] } = {},
+  options: {
+    room?: () => Promise<RoomSnapshot>;
+    messages?: Message[];
+    before?: Api["messagesBefore"];
+  } = {},
 ): FakeHub {
   const streams: EventStreamOptions[] = [];
   let stopped = 0;
   const api = {
     room: options.room ?? (() => Promise.resolve(snapshot())),
     recentMessages: () => Promise.resolve(options.messages ?? []),
+    messagesBefore: options.before ?? (() => Promise.resolve([])),
     events: (stream: EventStreamOptions) => {
       streams.push(stream);
       stream.onStatus("live");
