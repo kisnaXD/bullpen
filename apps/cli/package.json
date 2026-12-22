@@ -52,7 +52,7 @@
     "@bullpenhq/protocol": "workspace:*",
     "@bullpenhq/runner": "workspace:*",
     "@bullpenhq/web": "workspace:*",
-    "tsup": "8.5.1",
+    "tsup": "9.0.0",
     "tsx": "4.23.16"
   }
 }
