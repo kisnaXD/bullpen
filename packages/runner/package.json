@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@bullpenhq/protocol": "workspace:*",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "8.0.0"
   },
   "devDependencies": {
     "@bullpenhq/hub": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/cross-spawn": "6.0.6"
   }
 }

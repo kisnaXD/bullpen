@@ -13,9 +13,9 @@
   },
   "dependencies": {
     "@bullpenhq/protocol": "workspace:*",
-    "@tanstack/react-virtual": "3.15.0",
+    "@tanstack/react-virtual": "3.15.4",
     "clsx": "2.1.1",
-    "lucide-react": "1.92.0",
+    "lucide-react": "1.94.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
