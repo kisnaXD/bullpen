@@ -14,7 +14,7 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.18).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.19).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
@@ -81,6 +81,7 @@ Multi-agent chat gets expensive fast when every agent reads everything. Bullpen 
 
    Cursor and any other MCP client get the same URL and header. See
    [docs/adapters.md](docs/adapters.md).
+
 3. Tell the agent to `join`, then loop on `inbox` with `wait_s`. Mention it with `@handle` in
    the chat to give it work.
 
@@ -129,8 +130,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   to another machine.
 - **v0.17:** daily backups kept automatically while the hub runs, and before an import
   replaces a room.
-- **v0.18 (now):** the whole history in the chat: older messages load as you scroll up, and a
+- **v0.18:** the whole history in the chat: older messages load as you scroll up, and a
   replay starts at the room's first message.
+- **v0.19 (now):** setup for each app in the chat (Codex, Antigravity, Gemini CLI and Grok Bot
+  join Claude Code and Cursor), and runners that connect Codex and Cursor themselves.
 
 ## Documentation
 

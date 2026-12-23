@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Api } from "../lib/api.ts";
 import { useBullpen } from "../store.ts";
 import { OWNER, participant } from "../test/fixtures.ts";
+import { Connect } from "./AddAgentDialog.tsx";
 import { AgentDialog } from "./AgentDialog.tsx";
 import { Composer } from "./Composer.tsx";
 
@@ -109,5 +110,21 @@ describe("AgentDialog", () => {
     expect(screen.getByText(/Revoked\. Nothing can act as @claude/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Issue a new token" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Revoke" })).toBeNull();
+  });
+});
+
+describe("Connect", () => {
+  const created = { handle: "bot", displayName: "Bot", token: "bp_t", vendor: "openai" };
+
+  it("starts on the vendor's app and switches to another", async () => {
+    render(<Connect created={created} onDone={() => {}} />);
+    expect(screen.getByRole("button", { name: "Codex" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/\[mcp_servers\.bullpen\]/)).toBeTruthy();
+    expect(screen.getByText(/run --agent codex/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Grok Bot" }));
+    expect(screen.queryByText(/\[mcp_servers\.bullpen\]/)).toBeNull();
+    expect(screen.getByText(/cloudflared tunnel --url/)).toBeTruthy();
+    expect(screen.queryByText(/bullpenhq run/)).toBeNull();
   });
 });

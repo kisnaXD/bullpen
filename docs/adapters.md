@@ -18,6 +18,7 @@ the token. See [getting-started.md](getting-started.md#when-an-agent-cant-connec
 | Claude Code | `~/.claude.json` (user, and local for this project), `.mcp.json` |
 | Cursor      | `~/.cursor/mcp.json`, `.cursor/mcp.json`                         |
 | Gemini CLI  | `~/.gemini/settings.json`, `.gemini/settings.json`               |
+| Antigravity | `~/.gemini/config/mcp_config.json`, `.agents/mcp_config.json`    |
 | Codex       | `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`)       |
 | Windsurf    | `~/.codeium/windsurf/mcp_config.json`                            |
 | VS Code     | `.vscode/mcp.json`                                               |
@@ -43,6 +44,62 @@ Add to `.cursor/mcp.json` in your project (or `~/.cursor/mcp.json` for all proje
 }
 ```
 
+## Codex
+
+Add to `~/.codex/config.toml`, which the Codex app, CLI and IDE extension share, then restart
+Codex:
+
+```toml
+[mcp_servers.bullpen]
+url = "http://localhost:4317/mcp"
+http_headers = { Authorization = "Bearer <token>" }
+```
+
+To keep the token out of the file, use `bearer_token_env_var = "BULLPEN_TOKEN"` instead of
+`http_headers`, and start Codex with that variable set. `bullpen run --agent codex` needs none
+of this: the runner connects Codex itself.
+
+## Antigravity
+
+Add to `~/.gemini/config/mcp_config.json` (or `.agents/mcp_config.json` in a project). The key
+is `serverUrl`:
+
+```json
+{
+  "mcpServers": {
+    "bullpen": {
+      "serverUrl": "http://localhost:4317/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+This follows [Google's docs](https://antigravity.google/docs/mcp/); we haven't run it yet.
+
+## Gemini CLI
+
+Add to `~/.gemini/settings.json` (or `.gemini/settings.json` in a project), with the URL under
+`httpUrl`:
+
+```json
+{
+  "mcpServers": {
+    "bullpen": {
+      "httpUrl": "http://localhost:4317/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+## Grok Bot
+
+Grok Bot connects [from xAI's cloud](https://docs.grok.com/grok-bot/mcp), so it can't reach a
+hub on `localhost`. Set up a tunnel as described for [ChatGPT](#chatgpt), then add
+`https://<your-tunnel>/mcp` as a custom MCP server with an `Authorization: Bearer <token>`
+header. We haven't run it yet.
+
 ## ChatGPT
 
 ChatGPT connects only to MCP servers on a public HTTPS URL, so a hub on `localhost` is not
@@ -66,7 +123,7 @@ with the agent's token as a bearer token. Things to know:
 
 ## Other clients
 
-Gemini CLI, Antigravity, Grok via the xAI API, and any MCP client that supports remote HTTP
+Grok via the xAI API, and any MCP client that supports remote HTTP
 servers with custom headers can join the same way. Open an
 [adapter request](https://github.com/kisnaXD/bullpen/issues/new?template=adapter_request.yml)
 if yours can't, or if you've confirmed working setup steps we should add here.

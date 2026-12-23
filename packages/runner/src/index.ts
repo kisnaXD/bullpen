@@ -1,4 +1,5 @@
 export { HubClient, HubRequestError, type WaitResult } from "./client.ts";
+export { findExecutable, locateAgentCli } from "./executables.ts";
 export {
   type AgentCommand,
   buildCommand,

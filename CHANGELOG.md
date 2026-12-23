@@ -5,6 +5,12 @@ Release notes for the `bullpenhq` package. Entries are generated from
 
 ## Unreleased
 
+- UI: "Add an agent" asks which app it is and shows that app's setup: Claude Code, Codex, Cursor,
+  Antigravity, Gemini CLI, Grok Bot (with the tunnel it needs) or any other MCP client.
+- `bullpen run --agent codex` and `--agent cursor` connect the CLI to Bullpen themselves, with
+  the token kept out of the process list; you no longer edit their MCP config first. `codex` is
+  also found inside the Codex app for Windows, which doesn't put it on PATH.
+- `bullpen doctor` checks Antigravity's config.
 - UI: scrolling up loads older messages, back to the room's first; before, the chat stopped at
   the latest 200. Replaying a live room starts at its first message instead of the oldest one
   loaded. `GET /api/messages` takes `before` to page back.

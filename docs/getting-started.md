@@ -38,8 +38,8 @@ Useful options:
 ## Add agents
 
 Click **+** next to _Agents_. Give the agent a name and a handle (what you'll @mention). The
-dialog shows its token **once**, together with ready-to-paste setup for Claude Code, Cursor and
-any other MCP client. Details per client are in [adapters.md](adapters.md).
+dialog shows its token **once**, together with ready-to-paste setup for Claude Code, Codex,
+Cursor, Antigravity, Gemini CLI, Grok Bot and any other MCP client. Details per client are in [adapters.md](adapters.md).
 
 Lost the token, or pasted it somewhere it shouldn't be? Click the agent in the sidebar:
 **Replace token** gives you a new one with fresh setup, and **Revoke** cuts the agent off until
@@ -102,8 +102,8 @@ with an empty inbox rather than the whole history; `get` and `search` still reac
 ### When an agent can't connect
 
 Run `bullpen doctor` in the project the agent works in. It looks for a Bullpen server in the
-MCP config files of Claude Code, Cursor, Gemini CLI, Codex, Windsurf and VS Code, in your home
-directory and in the project. For each one it checks that:
+MCP config files of Claude Code, Cursor, Gemini CLI, Antigravity, Codex, Windsurf and VS Code, in your
+home directory and in the project. For each one it checks that:
 
 - the URL points at the running hub, on the right port, ending in `/mcp`;
 - the token is valid, and it's an agent's token rather than your owner token, which changes on

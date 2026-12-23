@@ -1,7 +1,8 @@
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { HubRequestError, type WaitResult } from "./client.ts";
+import { locateAgentCli } from "./executables.ts";
 import { type AgentCommand, buildCommand, defaultPrompt, type Preset } from "./presets.ts";
 import { type SpawnAgent, spawnAgent } from "./process.ts";
 
@@ -34,6 +35,8 @@ export interface RunnerOptions {
   maxStuckRuns?: number;
   log?: (line: string) => void;
   spawn?: SpawnAgent;
+  /** Finds a CLI that isn't on PATH; null leaves the name for the system to resolve. */
+  locate?: (file: string) => string | null;
   now?: () => number;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -67,6 +70,7 @@ export class Runner {
       maxStuckRuns: 3,
       log: (line) => process.stdout.write(`${line}\n`),
       spawn: spawnAgent,
+      locate: locateAgentCli,
       now: Date.now,
       sleep: abortableSleep,
       ...options,
@@ -151,26 +155,31 @@ export class Runner {
     const { hub, log, now } = this.#options;
     const command = buildCommand(this.#options.command, {
       prompt: this.#options.prompt ?? defaultPrompt(handle),
-      mcpConfigPath: this.#mcpConfigPath(),
+      mcpUrl: hub.mcpUrl,
+      configDir: this.#writeConfig(),
     });
     this.#runs.push(now());
     log(`${pending} new for @${handle}; starting ${command.file}.`);
     const started = now();
     await hub.setStatus("working").catch(() => {});
     try {
-      const result = await this.#options.spawn(command, {
-        cwd: this.#options.cwd,
-        env: {
-          ...process.env,
-          BULLPEN_URL: hub.baseUrl,
-          BULLPEN_MCP_URL: hub.mcpUrl,
-          BULLPEN_TOKEN: this.#options.token,
-          BULLPEN_HANDLE: handle,
+      const file = this.#options.locate(command.file) ?? command.file;
+      const result = await this.#options.spawn(
+        { ...command, file },
+        {
+          cwd: this.#options.cwd,
+          env: {
+            ...process.env,
+            BULLPEN_URL: hub.baseUrl,
+            BULLPEN_MCP_URL: hub.mcpUrl,
+            BULLPEN_TOKEN: this.#options.token,
+            BULLPEN_HANDLE: handle,
+          },
+          timeoutMs: this.#options.timeoutMs,
+          onLine: (line) => log(`  │ ${line}`),
+          signal: this.#controller.signal,
         },
-        timeoutMs: this.#options.timeoutMs,
-        onLine: (line) => log(`  │ ${line}`),
-        signal: this.#controller.signal,
-      });
+      );
       const seconds = Math.round((now() - started) / 1000);
       if (result.timedOut) {
         log(`Stopped ${command.file} after ${Math.round(this.#options.timeoutMs / 60_000)} min.`);
@@ -208,32 +217,24 @@ export class Runner {
     await this.#options.sleep(Math.max(resumeAt - now(), 0), signal);
   }
 
-  /**
-   * Writes the MCP config for presets that take one: a private temporary file, so the token
-   * never appears in the process list. Its URL turns on the hub's `permission` tool.
-   */
-  #mcpConfigPath(): string | null {
+  /** Writes the preset's files where only this user can read them: they may hold the token. */
+  #writeConfig(): string | null {
     const command = this.#options.command;
-    if ("custom" in command || !command.preset.writesMcpConfig) return null;
+    if ("custom" in command || command.preset.files === undefined) return null;
     if (this.#configDir === null) {
       this.#configDir = mkdtempSync(join(tmpdir(), "bullpen-runner-"));
     }
-    const path = join(this.#configDir, "mcp.json");
-    writeFileSync(
-      path,
-      JSON.stringify({
-        mcpServers: {
-          bullpen: {
-            type: "http",
-            url: withPermissionTool(this.#options.hub.mcpUrl),
-            headers: { Authorization: `Bearer ${this.#options.token}` },
-          },
-        },
-      }),
-      { mode: 0o600 },
-    );
-    chmodSync(path, 0o600);
-    return path;
+    const files = command.preset.files({
+      mcpUrl: this.#options.hub.mcpUrl,
+      token: this.#options.token,
+    });
+    for (const [name, content] of Object.entries(files)) {
+      const path = join(this.#configDir, name);
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      writeFileSync(path, JSON.stringify(content), { mode: 0o600 });
+      chmodSync(path, 0o600);
+    }
+    return this.#configDir;
   }
 
   #cleanup(): void {
@@ -278,11 +279,4 @@ function abortableSleep(ms: number, signal: AbortSignal): Promise<void> {
     }
     signal.addEventListener("abort", done, { once: true });
   });
-}
-
-/** The MCP URL with `permissions=1`, which makes the hub expose its `permission` tool. */
-function withPermissionTool(mcpUrl: string): string {
-  const url = new URL(mcpUrl);
-  url.searchParams.set("permissions", "1");
-  return url.toString();
 }

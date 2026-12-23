@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DoctorEnvironment, findExecutable, formatDoctor, runDoctor } from "./doctor.ts";
+import { type DoctorEnvironment, formatDoctor, runDoctor } from "./doctor.ts";
 import { writeSession } from "./session.ts";
 
 let root: string;
@@ -164,18 +164,5 @@ describe("runDoctor", () => {
     startHub();
     const text = formatDoctor(await runDoctor(dataDir, "0.10.0", environment({})));
     expect(text).toContain("! No MCP client here is set up for Bullpen");
-  });
-});
-
-describe("findExecutable", () => {
-  it("finds commands on PATH, with PATHEXT on Windows", async () => {
-    const { writeFileSync } = await import("node:fs");
-    writeFileSync(join(root, "tool.cmd"), "");
-    writeFileSync(join(root, "plain"), "");
-    expect(findExecutable("tool", { PATH: root, PATHEXT: ".EXE;.CMD" }, "win32")).toBe(
-      join(root, "tool.cmd"),
-    );
-    expect(findExecutable("plain", { PATH: root }, "linux")).toBe(join(root, "plain"));
-    expect(findExecutable("missing", { PATH: root }, "linux")).toBeNull();
   });
 });

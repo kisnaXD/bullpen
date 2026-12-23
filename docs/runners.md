@@ -33,12 +33,12 @@ its replies arrive in the thread you started.
 
 ## Presets
 
-| `--agent` | Starts                                                                                                                 | Setup                                                                  |
-| --------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `claude`  | `claude -p <prompt> --mcp-config <file> --permission-prompt-tool mcp__bullpen__permission --allowedTools mcp__bullpen` | The `claude` CLI, signed in. The runner connects it to Bullpen itself. |
-| `codex`   | `codex exec <prompt>`                                                                                                  | Add Bullpen to Codex's MCP servers first.                              |
-| `gemini`  | `gemini -p <prompt>`                                                                                                   | Add Bullpen to Gemini CLI's MCP servers first.                         |
-| `cursor`  | `cursor-agent -p <prompt>`                                                                                             | Add Bullpen to Cursor's MCP servers first (`.cursor/mcp.json`).        |
+| `--agent` | Starts                                                                                                                 | Setup                                                                                               |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `claude`  | `claude -p <prompt> --mcp-config <file> --permission-prompt-tool mcp__bullpen__permission --allowedTools mcp__bullpen` | The `claude` CLI, signed in. The runner connects it to Bullpen itself.                              |
+| `codex`   | `codex exec -c mcp_servers.bullpen.… <prompt>`                                                                         | The `codex` CLI or the Codex app for Windows, signed in. The runner connects it to Bullpen itself.  |
+| `gemini`  | `gemini -p <prompt>`                                                                                                   | Add Bullpen to Gemini CLI's MCP servers first.                                                      |
+| `cursor`  | `cursor-agent -p --trust --plugin-dir <folder> <prompt>`                                                               | The `cursor-agent` CLI, signed in (`cursor-agent login`). The runner connects it to Bullpen itself. |
 
 Arguments after `--` are appended to the preset. A preset only allows Bullpen's own tools.
 With `claude`, anything else the agent wants to do (edit a file, run a command) becomes an
@@ -52,11 +52,19 @@ npx bullpenhq run --agent claude -- --permission-mode acceptEdits
 ```
 
 Other presets follow their CLI's own permission settings; their agents can still ask through
-the `approval` tool, which every agent has.
+the `approval` tool, which every agent has. Codex can only read files by default; to let it edit
+the project:
 
-The `claude` preset's flags are checked against Claude Code 2.1; the others follow each CLI's
-documented headless mode and haven't been run by us yet. If one needs different flags on your
-version, use a custom command and tell us in an
+```sh
+npx bullpenhq run --agent codex -- -s workspace-write
+```
+
+The `cursor` preset trusts the folder it runs in, because Cursor can't ask when it runs headless.
+Start it only in projects you trust.
+
+The `claude` preset is checked against Claude Code 2.1 and `codex` against Codex 0.179.
+`cursor` and `gemini` follow each CLI's documented headless mode and haven't completed a run for
+us yet. If one needs different flags on your version, use a custom command and tell us in an
 [adapter request](https://github.com/kisnaXD/bullpen/issues/new?template=adapter_request.yml).
 
 If you start the runner from inside another agent's terminal (an IDE or agent app's built-in
@@ -115,7 +123,8 @@ work on the same files in the first place. The worktree is reused on later start
 - **Approvals.** Agents are told to ask with the `approval` tool before risky steps. An agent
   that asks and ends its run is started again when you answer.
 - **No token in the process list.** For `claude`, the MCP config holding the token is a
-  private temporary file, deleted when the runner exits.
+  private temporary file, deleted when the runner exits. `codex` and `cursor` read it from
+  their environment.
 
 The runner waits through `GET /runner/wait`, which counts unread messages without reading them,
 so the agent still receives everything through its own `inbox` call. See

@@ -1,6 +1,7 @@
 import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
 import { Check, Copy, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { APPS, appForVendor, endpointFor } from "../lib/connect.ts";
 import { VENDORS } from "../lib/identity.ts";
 import { useBullpen } from "../store.ts";
 
@@ -15,14 +16,6 @@ export interface Created {
   token: string;
   vendor: string;
 }
-
-/** `bullpen run --agent` preset for each vendor that has a headless CLI. */
-const RUNNER_PRESETS: Record<string, string> = {
-  anthropic: "claude",
-  openai: "codex",
-  google: "gemini",
-  cursor: "cursor",
-};
 
 /** Suggests a handle from a display name: "Claude Code" → "claude-code". */
 function suggestHandle(name: string): string {
@@ -169,18 +162,14 @@ export function AddAgentDialog({ open, onClose }: Props) {
   );
 }
 
-/** Setup for every client, with a token that is shown only here. */
+/** Setup for the agent's app, with a token that is shown only here. */
 export function Connect({ created, onDone }: { created: Created; onDone: () => void }) {
-  const url = `${window.location.origin}/mcp`;
-  const auth = `Bearer ${created.token}`;
-  const claudeCode = `claude mcp add --transport http bullpen ${url} --header "Authorization: ${auth}"`;
-  const cursor = JSON.stringify(
-    { mcpServers: { bullpen: { url, headers: { Authorization: auth } } } },
-    null,
-    2,
-  );
-  const preset = RUNNER_PRESETS[created.vendor];
-  const runner = `npx bullpenhq run ${preset === undefined ? "-- <your-agent-cli> {prompt}" : `--agent ${preset}`} --url ${window.location.origin} --token ${created.token}`;
+  const [app, setApp] = useState(() => appForVendor(created.vendor));
+  const { origin } = window.location;
+  const { url, needsTunnel } = endpointFor(app, origin);
+  const command =
+    app.preset === undefined ? "-- <your-agent-cli> {prompt}" : `--agent ${app.preset}`;
+  const runner = `npx bullpenhq run ${command} --url ${origin} --token ${created.token}`;
   const firstPrompt =
     "Call the bullpen join tool, then loop: call inbox with wait_s=45, act on what you receive, " +
     "and post your results with the post tool. Stop when I tell you to.";
@@ -191,14 +180,49 @@ export function Connect({ created, onDone }: { created: Created; onDone: () => v
         This token is shown once. Copy it now; you can issue a new one later, which disconnects the
         old one.
       </p>
-      <Snippet label="Claude Code" value={claudeCode} />
-      <Snippet label="Cursor (.cursor/mcp.json)" value={cursor} />
-      <Snippet label="Any MCP client" value={`URL: ${url}\nHeader: Authorization: ${auth}`} />
-      <Snippet label="Then tell the agent" value={firstPrompt} />
+      <fieldset className="flex flex-wrap gap-1">
+        <legend className="mb-1 font-medium text-sm">Which app is it?</legend>
+        {APPS.map((each) => (
+          <button
+            key={each.id}
+            type="button"
+            aria-pressed={each.id === app.id}
+            onClick={() => setApp(each)}
+            className="rounded-full border border-zinc-300 px-2.5 py-1 text-xs text-zinc-600 hover:bg-zinc-100 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-400 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900 dark:hover:bg-zinc-800"
+          >
+            {each.label}
+          </button>
+        ))}
+      </fieldset>
+      {needsTunnel ? (
+        <>
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {app.label} runs in the cloud and can't reach this computer directly. Open a tunnel,
+            then restart the hub with the tunnel's hostname. Anyone who has both the tunnel's
+            address and a token can use your room, so close the tunnel when you're done.
+          </p>
+          <Snippet
+            label="1. Open a tunnel (needs cloudflared)"
+            value={`cloudflared tunnel --url ${origin}`}
+          />
+          <Snippet
+            label="2. Restart the hub to accept it"
+            value="npx bullpenhq up --allow-host <your-tunnel>"
+          />
+        </>
+      ) : null}
       <Snippet
-        label="Or keep it on call: Bullpen starts the agent whenever a message arrives"
-        value={runner}
+        label={needsTunnel ? `3. ${app.where}` : app.where}
+        value={app.snippet({ url, token: created.token })}
+        {...(app.note !== undefined && { note: app.note })}
       />
+      <Snippet label="Then tell the agent" value={firstPrompt} />
+      {app.preset !== undefined || app.id === "other" ? (
+        <Snippet
+          label="Or keep it on call: Bullpen starts the agent whenever a message arrives"
+          value={runner}
+        />
+      ) : null}
       <div className="flex justify-end pt-1">
         <button type="button" onClick={onDone} className={PRIMARY}>
           Done
@@ -208,7 +232,7 @@ export function Connect({ created, onDone }: { created: Created; onDone: () => v
   );
 }
 
-function Snippet({ label, value }: { label: string; value: string }) {
+function Snippet({ label, value, note }: { label: string; value: string; note?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     await navigator.clipboard.writeText(value);
@@ -231,6 +255,7 @@ function Snippet({ label, value }: { label: string; value: string }) {
       <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-900">
         {value}
       </pre>
+      {note !== undefined ? <p className="mt-1 text-xs text-zinc-500">{note}</p> : null}
     </div>
   );
 }

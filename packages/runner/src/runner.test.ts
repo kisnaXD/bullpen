@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { WaitResult } from "./client.ts";
 import { HubRequestError } from "./client.ts";
@@ -64,6 +65,7 @@ function makeRunner(
     token: "bp_secret",
     command: { custom: { file: "agent", args: ["--go", "{prompt}"] } },
     cwd: "/work",
+    locate: () => null,
     settleMs: 0,
     sleep: async () => {},
     log: (line) => lines.push(line),
@@ -207,11 +209,53 @@ describe("Runner", () => {
   });
 });
 
+describe("presets that connect themselves", () => {
+  async function wake(id: string) {
+    const preset = findPreset(id);
+    if (preset === undefined) throw new Error(`${id} preset missing`);
+    const hub = new FakeHub();
+    hub.pending = 1;
+    const seen: { command?: AgentCommand; plugin?: string } = {};
+    const spawn: SpawnAgent = async (command) => {
+      seen.command = command;
+      const at = command.args.indexOf("--plugin-dir");
+      if (at !== -1)
+        seen.plugin = readFileSync(join(command.args[at + 1] ?? "", "mcp.json"), "utf8");
+      hub.pending = 0;
+      runner.stop();
+      return { code: 0, timedOut: false };
+    };
+    const { runner } = makeRunner(hub, spawn, {
+      command: { preset, extraArgs: [] },
+      locate: (file) => `/found/${file}`,
+    });
+    await runner.start();
+    return seen;
+  }
+
+  it("points Codex at the hub with overrides, keeping the token out of the arguments", async () => {
+    const { command } = await wake("codex");
+    expect(command?.file).toBe("/found/codex");
+    expect(command?.args).toContain('mcp_servers.bullpen.url="http://hub.test/mcp"');
+    expect(command?.args).toContain('mcp_servers.bullpen.bearer_token_env_var="BULLPEN_TOKEN"');
+    expect(command?.args).toContain('mcp_servers.bullpen.default_tools_approval_mode="approve"');
+    expect(command?.args.join(" ")).not.toContain("bp_secret");
+  });
+
+  it("gives Cursor a plugin folder that reads the token from the environment", async () => {
+    const { command, plugin } = await wake("cursor");
+    expect(command?.args.join(" ")).not.toContain("bp_secret");
+    expect(plugin).toContain("http://hub.test/mcp");
+    expect(plugin).toContain("env:BULLPEN_TOKEN");
+    expect(plugin).not.toContain("bp_secret");
+  });
+});
+
 describe("buildCommand", () => {
   it("puts the prompt first for Claude Code and appends extra arguments", () => {
     const command = buildCommand(
       { preset: claude, extraArgs: ["--permission-mode", "acceptEdits"] },
-      { prompt: "read your inbox", mcpConfigPath: "/tmp/mcp.json" },
+      { prompt: "read your inbox", mcpUrl: "http://hub.test/mcp", configDir: "/tmp" },
     );
     expect(command).toEqual({
       file: "claude",
@@ -219,7 +263,7 @@ describe("buildCommand", () => {
         "-p",
         "read your inbox",
         "--mcp-config",
-        "/tmp/mcp.json",
+        join("/tmp", "mcp.json"),
         "--permission-prompt-tool",
         "mcp__bullpen__permission",
         "--allowedTools",
@@ -234,7 +278,7 @@ describe("buildCommand", () => {
     expect(
       buildCommand(
         { custom: { file: "agent", args: ["--task={prompt}", "{prompt}"] } },
-        { prompt: "go", mcpConfigPath: null },
+        { prompt: "go", mcpUrl: "http://hub.test/mcp", configDir: null },
       ),
     ).toEqual({ file: "agent", args: ["--task=go", "go"] });
   });

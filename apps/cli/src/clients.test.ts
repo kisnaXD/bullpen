@@ -36,6 +36,14 @@ describe("scanClients", () => {
       [join(home, ".gemini", "settings.json")]: JSON.stringify({
         mcpServers: { bullpen: { httpUrl: "http://localhost:4317/mcp", headers: {} } },
       }),
+      [join(home, ".gemini", "config", "mcp_config.json")]: JSON.stringify({
+        mcpServers: {
+          bullpen: {
+            serverUrl: "http://localhost:4317/mcp",
+            headers: { Authorization: "Bearer bp_g" },
+          },
+        },
+      }),
       [join(cwd, ".vscode", "mcp.json")]: JSON.stringify({
         servers: { bullpen: server("http://localhost:4317/mcp", ref("env:BP")) },
       }),
@@ -46,6 +54,7 @@ describe("scanClients", () => {
       ["Claude Code", "team", "http://localhost:4317/mcp", { kind: "literal", value: "bp_b" }],
       ["Cursor", "bullpen", "http://127.0.0.1:4317/mcp", { kind: "literal", value: "bp_d" }],
       ["Gemini CLI", "bullpen", "http://localhost:4317/mcp", { kind: "none" }],
+      ["Antigravity", "bullpen", "http://localhost:4317/mcp", { kind: "literal", value: "bp_g" }],
       ["VS Code", "bullpen", "http://localhost:4317/mcp", { kind: "env", name: "BP", value: null }],
     ]);
   });

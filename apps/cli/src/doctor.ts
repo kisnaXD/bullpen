@@ -1,8 +1,7 @@
-import { existsSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, sep } from "node:path";
+import { sep } from "node:path";
 import type { Participant, PresenceStatus } from "@bullpenhq/protocol";
-import { PRESETS } from "@bullpenhq/runner";
+import { locateAgentCli, PRESETS } from "@bullpenhq/runner";
 import type { Command } from "./args.ts";
 import { type ClientEntry, type Scan, type ScanOptions, scanClients } from "./clients.ts";
 import { type CommandContext, resolveDataDir } from "./commands.ts";
@@ -28,7 +27,7 @@ export interface DoctorEnvironment {
   env: Readonly<Record<string, string | undefined>>;
   nodeVersion: string;
   fetch: typeof fetch;
-  /** Full path of a command on PATH, or null. */
+  /** Full path of an agent's CLI, or null. */
   findExecutable: (name: string) => string | null;
   readFile?: ScanOptions["readFile"];
   /** For findHub; tests stand in for a live process. */
@@ -294,7 +293,7 @@ function runnersSection(findExecutable: (name: string) => string | null): Sectio
   const findings: Finding[] = [];
   const missing: string[] = [];
   for (const preset of PRESETS) {
-    const file = preset.build({ prompt: "", mcpConfigPath: null }).file;
+    const file = preset.build({ prompt: "", mcpUrl: "", configDir: null }).file;
     if (findExecutable(file) === null) missing.push(file);
     else findings.push({ level: "ok", text: `${preset.label}: bullpen run --agent ${preset.id}` });
   }
@@ -353,24 +352,6 @@ function systemEnvironment(cwd: string): DoctorEnvironment {
     env: process.env,
     nodeVersion: process.version,
     fetch,
-    findExecutable: (name) => findExecutable(name, process.env),
+    findExecutable: (name) => locateAgentCli(name),
   };
-}
-
-/** Looks a command up on PATH the way the shell would, with PATHEXT on Windows. */
-export function findExecutable(
-  name: string,
-  env: Readonly<Record<string, string | undefined>>,
-  platform: NodeJS.Platform = process.platform,
-): string | null {
-  const extensions =
-    platform === "win32" ? ["", ...(env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";")] : [""];
-  for (const dir of (env.PATH ?? env.Path ?? "").split(delimiter)) {
-    if (dir === "") continue;
-    for (const extension of extensions) {
-      const candidate = join(dir, name + extension.toLowerCase());
-      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-    }
-  }
-  return null;
 }

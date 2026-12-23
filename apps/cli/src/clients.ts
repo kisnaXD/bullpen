@@ -82,6 +82,16 @@ export function scanClients(options: ScanOptions): Scan {
       servers: top("mcpServers"),
     },
     {
+      client: "Antigravity",
+      file: join(home, ".gemini", "config", "mcp_config.json"),
+      servers: top("mcpServers"),
+    },
+    {
+      client: "Antigravity",
+      file: join(cwd, ".agents", "mcp_config.json"),
+      servers: top("mcpServers"),
+    },
+    {
       client: "Windsurf",
       file: join(home, ".codeium", "windsurf", "mcp_config.json"),
       servers: top("mcpServers"),
