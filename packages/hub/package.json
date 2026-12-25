@@ -15,8 +15,7 @@
     "@bullpenhq/db": "workspace:*",
     "@bullpenhq/protocol": "workspace:*",
     "@hono/node-server": "2.1.13",
-    "@hono/node-ws": "1.3.2",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",
     "zod": "4.6.7"

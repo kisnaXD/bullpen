@@ -74,7 +74,8 @@ export class Runner {
       now: Date.now,
       sleep: abortableSleep,
       ...options,
-      prompt: options.prompt,
+      // Windows can't pass line breaks to a CLI installed as a .cmd shim; spawning would fail.
+      prompt: options.prompt?.replace(/\s*[\r\n]+\s*/g, " ").trim(),
     };
   }
 

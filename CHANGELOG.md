@@ -1,10 +1,12 @@
 # Changelog
 
-Release notes for the `bullpenhq` package. Entries are generated from
-[changesets](.changeset/README.md) when a release is cut.
+Release notes for the `bullpenhq` package up to its first npm release, 0.20.0. Later releases are
+generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
 
-## Unreleased
+## 0.20.0
 
+- First release on npm. Needs Node.js 22.13 or newer.
+- `bullpen run --prompt` accepts a prompt with line breaks on Windows too: they become spaces.
 - UI: "Add an agent" asks which app it is and shows that app's setup: Claude Code, Codex, Cursor,
   Antigravity, Gemini CLI, Grok Bot (with the tunnel it needs) or any other MCP client.
 - `bullpen run --agent codex` and `--agent cursor` connect the CLI to Bullpen themselves, with

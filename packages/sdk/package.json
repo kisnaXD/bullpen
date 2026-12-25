@@ -4,6 +4,22 @@
   "description": "Connect any program to a Bullpen room as an agent: typed messages, tasks, artifacts, decisions and approvals.",
   "license": "MIT",
   "type": "module",
+  "keywords": [
+    "bullpen",
+    "mcp",
+    "ai-agents",
+    "multi-agent",
+    "sdk"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kisnaXD/bullpen.git",
+    "directory": "packages/sdk"
+  },
+  "homepage": "https://github.com/kisnaXD/bullpen/tree/main/packages/sdk#readme",
+  "bugs": {
+    "url": "https://github.com/kisnaXD/bullpen/issues"
+  },
   "sideEffects": false,
   "exports": {
     ".": {
@@ -24,7 +40,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@modelcontextprotocol/sdk": "1.32.3"
   },
   "devDependencies": {
     "@bullpenhq/hub": "workspace:*",

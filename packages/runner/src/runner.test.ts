@@ -209,6 +209,18 @@ describe("Runner", () => {
   });
 });
 
+describe("a custom prompt", () => {
+  it("reaches the agent on one line, since Windows .cmd shims refuse line breaks", async () => {
+    const hub = new FakeHub();
+    hub.pending = 1;
+    const { calls, spawn } = recordingSpawn(hub);
+    const { runner } = makeRunner(hub, spawn, { prompt: "Read your inbox.\r\n\n  Then reply.\n" });
+    hub.onIdleWait = () => runner.stop();
+    await runner.start();
+    expect(calls[0]?.command.args[1]).toBe("Read your inbox. Then reply.");
+  });
+});
+
 describe("presets that connect themselves", () => {
   async function wake(id: string) {
     const preset = findPreset(id);

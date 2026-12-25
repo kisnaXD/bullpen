@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Node.js 22.12 or newer
+- Node.js 22.13 or newer
 - At least one MCP-capable agent (Claude Code, Cursor, …), or the bundled demo agent
 
 ## Start the hub
@@ -14,7 +14,7 @@ npx bullpenhq up
 Bullpen prints a link and opens it in your browser:
 
 ```
-  Bullpen 0.1.0 is running
+  Bullpen 0.20.0 is running
 
   Open the group chat:  http://localhost:4317/#token=bp_…
   MCP endpoint:         http://localhost:4317/mcp

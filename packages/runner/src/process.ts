@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { execFile } from "node:child_process";
 import { createInterface } from "node:readline";
-import crossSpawn from "cross-spawn";
+import { spawn } from "cross-spawn";
 import type { AgentCommand } from "./presets.ts";
 
 export interface RunResult {
@@ -28,7 +28,7 @@ export type SpawnAgent = (command: AgentCommand, options: SpawnOptions) => Promi
  */
 export const spawnAgent: SpawnAgent = (command, options) =>
   new Promise((resolve, reject) => {
-    const child = crossSpawn(command.file, command.args, {
+    const child = spawn(command.file, command.args, {
       cwd: options.cwd,
       env: options.env,
       stdio: ["ignore", "pipe", "pipe"],

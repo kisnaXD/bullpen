@@ -1,8 +1,11 @@
 name: Release
 
+# Pushing to main never publishes. It only keeps a "Version Packages" PR up to date while
+# changesets are pending. To publish, run this workflow by hand: see docs/releasing.md.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,23 +17,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  version:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: changesets/action@v2
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the npm token
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NPM_TOKEN" ]; then
+            echo "::error::Add the NPM_TOKEN repository secret first. See docs/releasing.md."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
           registry-url: https://registry.npmjs.org
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check
       - run: pnpm build
-      # Opens a "Version packages" PR when changesets are pending; publishes to npm once it merges.
-      - uses: changesets/action@v1
+      - run: pnpm check:package
+      # Publishes every package whose version isn't on npm yet, then tags it on GitHub.
+      - uses: changesets/action@v2
         with:
-          publish: pnpm changeset publish
+          publish-script: pnpm changeset publish
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # setup-node's .npmrc reads the token from this name.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"

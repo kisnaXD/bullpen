@@ -31,7 +31,8 @@ beforeAll(async () => {
 
   target = await openLocalDatabase({});
   store = new RoomStore(target.db, new EventBus());
-});
+  // Starts two databases, so it needs longer than the default when other files start theirs.
+}, 60_000);
 
 afterAll(async () => {
   await source.close();

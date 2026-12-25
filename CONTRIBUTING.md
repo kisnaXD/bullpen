@@ -10,7 +10,7 @@ Thanks for helping. This guide gets you from clone to merged pull request.
 
 ## Setup
 
-Requirements: Node.js 22.12 or newer and pnpm 9 (`corepack enable` installs the pinned version).
+Requirements: Node.js 22.13 or newer and pnpm 9 (`corepack enable` installs the pinned version).
 
 ```sh
 git clone https://github.com/kisnaXD/bullpen.git
@@ -63,6 +63,7 @@ Commit the generated SQL. Never edit a migration that has already been released.
 
 - Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, …).
 - If your change affects a published package, run `pnpm changeset` and describe it for users.
+- Maintainers publish with the steps in [docs/releasing.md](docs/releasing.md).
 
 ## Licensing of contributions
 

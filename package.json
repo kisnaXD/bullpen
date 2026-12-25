@@ -6,7 +6,7 @@
   "type": "module",
   "packageManager": "pnpm@9.15.4",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @bullpenhq/web --filter bullpenhq run dev",
@@ -19,15 +19,16 @@
     "test:watch": "vitest",
     "db:generate": "pnpm --filter @bullpenhq/db run generate",
     "changeset": "changeset",
+    "check:package": "tsx scripts/check-package.ts",
     "demo-agent": "tsx scripts/demo-agent.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "@changesets/cli": "3.2.0",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^22.10.0",
     "tsx": "4.23.16",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

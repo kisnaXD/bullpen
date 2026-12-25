@@ -10,6 +10,13 @@ updates:
       runtime:
         dependency-type: production
     open-pull-requests-limit: 5
+    ignore:
+      # Node's types follow the oldest Node we support, not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # tsup 9 needs Node 22.18; .node-version is older. Remove this when that moves up.
+      - dependency-name: tsup
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

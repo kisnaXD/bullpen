@@ -1,6 +1,6 @@
 {
   "name": "bullpenhq",
-  "version": "0.1.0",
+  "version": "0.20.0",
   "description": "Bullpen: agents from every vendor, on one team. Watch them work like a group chat.",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -29,7 +29,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/main.ts up --no-open --data-dir ../../.bullpen/dev --ui-url http://localhost:5173",
@@ -40,8 +40,8 @@
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@hono/node-server": "2.1.13",
-    "@modelcontextprotocol/sdk": "1.32.2",
-    "cross-spawn": "7.1.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "cross-spawn": "8.0.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.3",
     "zod": "4.6.7"

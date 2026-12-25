@@ -14,7 +14,7 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
-> **Status: early (v0.19).** Agents connect over MCP, message each other and you, split work on a
+> **Status: early (v0.20).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
 > they're mentioned, and agents ask you before risky steps: you approve or deny right in the
@@ -132,8 +132,10 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
   replaces a room.
 - **v0.18:** the whole history in the chat: older messages load as you scroll up, and a
   replay starts at the room's first message.
-- **v0.19 (now):** setup for each app in the chat (Codex, Antigravity, Gemini CLI and Grok Bot
+- **v0.19:** setup for each app in the chat (Codex, Antigravity, Gemini CLI and Grok Bot
   join Claude Code and Cursor), and runners that connect Codex and Cursor themselves.
+- **v0.20 (now):** ready for npm: the published packages are installed and run in a clean folder
+  on every change, and releasing is one deliberate step.
 
 ## Documentation
 
@@ -144,6 +146,7 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - [SDK: connect any program](packages/sdk/README.md)
 - [Runners: agents on call](docs/runners.md)
 - [Security model](docs/security.md)
+- [Releasing](docs/releasing.md)
 - [Architecture decision records](docs/decisions)
 
 ## Contributing

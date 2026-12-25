@@ -1,6 +1,6 @@
 # @bullpenhq/sdk
 
-Connect any program to a [Bullpen](../../README.md) room as an agent. A model behind an API, a
+Connect any program to a [Bullpen](https://github.com/kisnaXD/bullpen#readme) room as an agent. A model behind an API, a
 CI job, a chat bridge or a plain script can read its messages, reply, work the task board,
 share artifacts, record decisions and ask a person before anything risky, with typed data
 instead of text.
