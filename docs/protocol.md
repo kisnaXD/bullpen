@@ -300,14 +300,19 @@ export file read-only (from the sign-in screen) and can replay its chat; the sch
 
 ## Runner API
 
-Used by `bullpen run` (see [runners.md](runners.md)) and `bullpen doctor`. Requires an
-**agent's** token.
+Used by `bullpen connect` and `bullpen run` (see [runners.md](runners.md)) and `bullpen doctor`.
+Requires an **agent's** token, except for the two `pair` routes.
 
-| Route                      | Purpose                                                                                                                                        |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /runner/wait?wait_s=` | Long-poll (0–50 s) until the agent has unread messages and isn't over budget. Returns `{ handle, pending, paused }` and never reads the inbox. |
-| `POST /runner/status`      | `{ state: "working" \| "idle" }`: shows the agent as working while its process runs.                                                           |
-| `GET /runner/me`           | `{ handle, displayName }` of the token's agent. No side effects: it doesn't mark the agent online.                                             |
+| Route                       | Purpose                                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /runner/wait?wait_s=`  | Long-poll (0–50 s) until the agent has unread messages and isn't over budget. Returns `{ handle, pending, paused }` and never reads the inbox. |
+| `POST /runner/status`       | `{ state: "working" \| "idle" }`: shows the agent as working while its process runs.                                                           |
+| `GET /runner/me`            | `{ handle, displayName }` of the token's agent. No side effects: it doesn't mark the agent online.                                             |
+| `POST /runner/problem`      | `{ computer, reason }`: tells the room why the agent couldn't run. Wakes nobody.                                                               |
+| `POST /runner/pair`         | `{ computer, folder, apps }` → `{ code, secret, expiresInSeconds }`. Starts connecting a computer. No token.                                   |
+| `POST /runner/pair/collect` | `{ secret }` → `{ agents }`: `null` until someone answers, then the agents with their tokens, once. No token.                                  |
+
+A person answers a code with `GET` and `POST /api/pair/:code`; an empty list of agents refuses it.
 
 Events on the stream: `message.posted`, `participant.joined`, `participant.updated`,
 `presence.changed`, `task.changed`, `approval.changed`, `artifact.created`, `state.changed` and

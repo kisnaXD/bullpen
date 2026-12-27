@@ -14,6 +14,8 @@ import type {
   Usage,
 } from "@bullpenhq/protocol";
 
+import type { PairingChoice, PairingRequest } from "./pair.ts";
+
 const TOKEN_KEY = "bullpen.token";
 
 export class UnauthorizedError extends Error {
@@ -127,6 +129,13 @@ export function createApi(credential: Credential) {
       request<{ participant: Participant; token: string }>("/api/participants", {
         method: "POST",
         body: JSON.stringify(input),
+      }),
+    /** The computer waiting for an answer to `code`, from `bullpen connect`. */
+    pairing: (code: string) => request<PairingRequest>(`/api/pair/${encodeURIComponent(code)}`),
+    answerPairing: (code: string, agents: PairingChoice[]) =>
+      request<void>(`/api/pair/${encodeURIComponent(code)}`, {
+        method: "POST",
+        body: JSON.stringify({ agents }),
       }),
     rotateToken: (handle: string) =>
       request<{ token: string }>(`/api/participants/${encodeURIComponent(handle)}/token`, {

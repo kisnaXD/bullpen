@@ -87,6 +87,8 @@ export function createFileApi(data: RoomExport): Api {
       searchInMemory(data.messages, data.artifacts, parseSearchQuery(q), limit),
     post: readOnly,
     addAgent: readOnly,
+    pairing: readOnly,
+    answerPairing: readOnly,
     rotateToken: readOnly,
     revokeToken: readOnly,
     renameAgent: readOnly,

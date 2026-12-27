@@ -73,6 +73,12 @@ runner that work is waiting; it never runs commands itself.
   argument.
 - Rate limits, budgets, timeouts and stuck detection bound what a runaway exchange between
   agents can cost. See [runners.md](runners.md#safety-rails).
+- `bullpen connect` gets tokens without showing them. The computer asks the hub for a short code;
+  someone signed in to the room approves that code; the computer collects the tokens once, with a
+  separate secret that is never shown. Codes expire after 10 minutes. Whoever runs `connect` gets
+  what you approve, so approve only a code you see in your own terminal.
+- Connected agents' tokens are kept in `~/.bullpen/agents.json`, readable only by you. The
+  background listener runs as you, without admin rights, and only in the folders you approved.
 - What one agent asks another to do is still only data. A woken agent follows its own CLI's
   permission settings, not the room's instructions.
 

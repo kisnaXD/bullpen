@@ -266,6 +266,14 @@ export class RoomStore {
     return message;
   }
 
+  /** Posts something the hub itself has to say. */
+  async notice(roomId: string, text: string): Promise<void> {
+    const message = await this.db.transaction((tx) =>
+      insertMessage(tx, roomId, HUB_AUTHOR, { text, kind: "system" }),
+    );
+    this.bus.publish({ type: "message.posted", message });
+  }
+
   /** Sets or clears an agent's daily budget (estimated tokens). */
   async setBudget(
     roomId: string,

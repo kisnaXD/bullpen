@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { exportRoom, startHub } from "@bullpenhq/hub";
 import { RunnerError } from "@bullpenhq/runner";
 import pkg from "../package.json" with { type: "json" };
+import { defaultHome } from "./agents-file.ts";
 import { CliError, HELP, parseCommand, UsageError } from "./args.ts";
 import { type BackupSchedule, backupsDir, scheduleBackups } from "./backups.ts";
 import {
@@ -16,7 +17,14 @@ import {
   statusCommand,
   unresponsive,
 } from "./commands.ts";
+import {
+  agentsCommand,
+  type ConnectContext,
+  connectCommand,
+  disconnectCommand,
+} from "./connect.ts";
 import { doctorCommand } from "./doctor.ts";
+import { listen } from "./listen.ts";
 import { openBrowser } from "./open-browser.ts";
 import { runAgent } from "./run.ts";
 import { findHub, ownerLink, removeSession, writeSession } from "./session.ts";
@@ -33,6 +41,25 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   if (command.kind === "run") return runAgent(command);
+
+  const connection: ConnectContext = {
+    home: defaultHome(),
+    version: pkg.version,
+    main: fileURLToPath(import.meta.url),
+    stdout: (text) => process.stdout.write(text),
+    cwd: process.cwd(),
+  };
+  if (command.kind === "connect") return connectCommand(command, connection);
+  if (command.kind === "agents") return agentsCommand(connection);
+  if (command.kind === "disconnect") return disconnectCommand(command, connection);
+  if (command.kind === "listen") {
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+    const { home, version, stdout } = connection;
+    return listen({ home, version, stdout, signal: controller.signal });
+  }
 
   // In the published package, the UI and migrations sit next to this file. During development
   // (tsx), they don't: Vite serves the UI and the db package supplies its own migrations.

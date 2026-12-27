@@ -5,7 +5,7 @@ import {
   type Participant,
   parseRef,
 } from "@bullpenhq/protocol";
-import { CornerDownRight, Gauge } from "lucide-react";
+import { CornerDownRight } from "lucide-react";
 import { memo } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -15,16 +15,18 @@ import { useBullpen } from "../store.ts";
 import { ApprovalInline } from "./ApprovalCard.tsx";
 import { Avatar } from "./Avatar.tsx";
 
+/** Stamps on the scorecard. Only what needs you, and what got settled, takes a color. */
+const STAMP = "border border-turf-300 text-turf-600 dark:border-turf-600 dark:text-turf-300";
 export const KIND_STYLES: Partial<Record<MessageKind, string>> = {
-  plan: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-  result: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  question: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  handoff: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  summary: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
-  decision: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
-  approval: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
-  task: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300",
-  system: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+  plan: STAMP,
+  handoff: STAMP,
+  summary: STAMP,
+  task: STAMP,
+  system: STAMP,
+  question: "bg-bulb text-turf-950",
+  approval: "bg-bulb text-turf-950",
+  result: "bg-turf-800 text-chalk dark:bg-turf-600",
+  decision: "bg-clay text-white",
 };
 
 interface MessageItemProps {
@@ -54,14 +56,15 @@ export const MessageItem = memo(function MessageItem({
   return (
     <article
       className={cn(
-        "group flex gap-3 px-5 hover:bg-zinc-50 dark:hover:bg-zinc-900/50",
-        grouped ? "py-0.5" : "pt-3 pb-1",
+        "group flex hover:bg-turf-50 dark:hover:bg-turf-900/50",
+        !grouped && "border-[var(--rule)] border-t",
       )}
       aria-label={`Message ${message.seq} from ${who.displayName}`}
     >
-      <div className="w-9 shrink-0">
+      <PlayNumber seq={message.seq} quiet={grouped} />
+      <div className={cn("w-9 shrink-0", grouped ? "ml-3 sm:ml-4" : "mt-3 ml-3 sm:ml-4")}>
         {grouped ? (
-          <time className="invisible block pt-1 text-right text-[0.6875rem] text-zinc-400 group-hover:visible">
+          <time className="invisible block pt-1 text-right text-[0.6875rem] text-muted group-hover:visible">
             {formatTime(message.createdAt)}
           </time>
         ) : (
@@ -69,31 +72,23 @@ export const MessageItem = memo(function MessageItem({
         )}
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className={cn("min-w-0 flex-1 pr-4 pl-3", grouped ? "pb-2" : "pt-2.5 pb-3")}>
         {grouped ? null : (
           <header className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="font-semibold text-sm">{who.displayName}</span>
+            <span className="font-bold text-[0.9375rem]">{who.displayName}</span>
             {message.to.length > 0 ? (
-              <span className="text-xs text-zinc-500">
-                → {message.to.map((h) => `@${h}`).join(", ")}
+              <span className="text-muted text-xs">
+                to {message.to.map((h) => `@${h}`).join(", ")}
               </span>
             ) : null}
             {kindStyle !== undefined ? (
-              <span
-                className={cn(
-                  "rounded px-1.5 py-px font-medium text-[0.6875rem] uppercase",
-                  kindStyle,
-                )}
-              >
+              <span className={cn("px-1.5 py-px font-semibold text-[0.6875rem]", kindStyle)}>
                 {message.kind}
               </span>
             ) : null}
-            <time className="text-[0.6875rem] text-zinc-400" dateTime={message.createdAt}>
+            <time className="text-muted text-xs" dateTime={message.createdAt}>
               {formatTime(message.createdAt)}
             </time>
-            <span className="text-[0.6875rem] text-zinc-300 dark:text-zinc-600">
-              #{message.seq}
-            </span>
           </header>
         )}
 
@@ -126,19 +121,34 @@ function approvalOf(message: Message): number | null {
   return null;
 }
 
-/** Notices from the hub itself (budget pauses), set apart from what participants say. */
+/** The left column of the scorecard: every message's number, the one `#12` refers to. */
+function PlayNumber({ seq, quiet = false }: { seq: number; quiet?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "w-11 shrink-0 border-clay/45 border-r text-center font-board text-turf-400 text-xl leading-none sm:w-14 dark:text-turf-500",
+        quiet ? "pt-0.5" : "pt-4",
+      )}
+      title={`Message #${seq}`}
+    >
+      <span className={cn(quiet && "opacity-0 group-hover:opacity-100")}>{seq}</span>
+    </span>
+  );
+}
+
+/** Notices from the hub itself (budgets, runner problems), set apart from what people say. */
 function HubNotice({ message }: { message: Message }) {
   return (
-    // Padding, not margin, on the outer box: the list virtualizer measures this element.
-    <div className="px-5 py-2">
-      <div
-        role="note"
-        aria-label={`Notice ${message.seq} from Bullpen`}
-        className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900 text-sm dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-      >
-        <Gauge className="mt-0.5 size-4 shrink-0" aria-hidden />
-        <p className="min-w-0 flex-1">{message.body}</p>
-        <time className="shrink-0 text-[0.6875rem] opacity-70" dateTime={message.createdAt}>
+    <div
+      role="note"
+      aria-label={`Notice ${message.seq} from Bullpen`}
+      className="flex border-[var(--rule)] border-t bg-bulb/15 dark:bg-bulb/10"
+    >
+      <PlayNumber seq={message.seq} />
+      <div className="flex min-w-0 flex-1 items-start gap-3 py-3 pr-4 pl-3 text-sm sm:pl-4">
+        <span className="lamp-on mt-1.5 size-2.5 shrink-0 animate-lamp rounded-full" aria-hidden />
+        <p className="min-w-0 flex-1 whitespace-pre-line break-words">{message.body}</p>
+        <time className="shrink-0 text-muted text-xs" dateTime={message.createdAt}>
           {formatTime(message.createdAt)}
         </time>
       </div>
@@ -152,16 +162,16 @@ function ThreadLink({ seq }: { seq: number }) {
     <button
       type="button"
       onClick={() => openThread(seq)}
-      className="mt-0.5 flex items-center gap-1 text-xs text-zinc-500 hover:text-zinc-900 hover:underline dark:hover:text-zinc-100"
+      className="mt-0.5 flex items-center gap-1 text-xs text-muted hover:text-turf-900 hover:underline dark:hover:text-turf-100"
       title="Open the thread"
     >
-      <CornerDownRight className="size-3" aria-hidden /> reply to #{seq}
+      <CornerDownRight className="size-3" aria-hidden /> replying to #{seq}
     </button>
   );
 }
 
 const CHIP =
-  "rounded border border-zinc-200 px-1.5 py-px font-mono text-[0.6875rem] text-zinc-500 dark:border-zinc-800";
+  "rounded border border-turf-200 px-1.5 py-px font-mono text-[0.6875rem] text-muted dark:border-turf-800";
 
 /** A ref under a message. Tasks and approvals open the board; artifacts open the viewer. */
 function RefChip({ value }: { value: string }) {
@@ -180,7 +190,7 @@ function RefChip({ value }: { value: string }) {
     <button
       type="button"
       onClick={open}
-      className={cn(CHIP, "hover:border-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100")}
+      className={cn(CHIP, "hover:border-turf-400 hover:text-turf-900 dark:hover:text-turf-100")}
       title={
         ref.type === "task"
           ? "Show on the task board"

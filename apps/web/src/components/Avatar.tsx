@@ -1,51 +1,57 @@
 import type { Participant, PresenceStatus } from "@bullpenhq/protocol";
 import { cn } from "../lib/cn.ts";
-import { hueFor, initialsFor } from "../lib/identity.ts";
-
-const PRESENCE_STYLES: Record<PresenceStatus, string> = {
-  offline: "bg-zinc-300 dark:bg-zinc-600",
-  idle: "bg-emerald-500",
-  waiting: "bg-sky-500",
-  working: "bg-amber-500",
-};
+import { codeFor, paintFor } from "../lib/identity.ts";
 
 export const PRESENCE_LABELS: Record<PresenceStatus, string> = {
   offline: "Offline",
   idle: "Online",
-  waiting: "Listening for messages",
+  waiting: "On call",
   working: "Working",
 };
 
-interface AvatarProps {
-  participant: Pick<Participant, "handle" | "displayName" | "kind">;
-  presence?: PresenceStatus;
-  size?: "sm" | "md";
+/** Lamps lit for each state, like the count on a scoreboard. */
+const LAMPS: Record<PresenceStatus, number> = { offline: 0, idle: 1, waiting: 2, working: 3 };
+
+export function PresenceLamps({ status }: { status: PresenceStatus }) {
+  return (
+    <span className="flex gap-1" aria-hidden>
+      {[1, 2, 3].map((lamp) => (
+        <span
+          key={lamp}
+          className={cn(
+            "size-2 rounded-full",
+            lamp <= LAMPS[status] ? "lamp-on" : "lamp-off",
+            status === "working" && "animate-lamp",
+          )}
+        />
+      ))}
+    </span>
+  );
 }
 
-export function Avatar({ participant, presence, size = "md" }: AvatarProps) {
-  const hue = hueFor(participant.handle);
+interface AvatarProps {
+  participant: Pick<Participant, "handle" | "displayName" | "kind">;
+  size?: "sm" | "md" | "lg";
+}
+
+/** A painted name plate with a three-letter code, the way scoreboards shorten teams. */
+export function Avatar({ participant, size = "md" }: AvatarProps) {
   return (
-    <span className="relative inline-flex shrink-0">
-      <span
-        className={cn(
-          "inline-flex items-center justify-center font-semibold text-white",
-          participant.kind === "human" ? "rounded-full" : "rounded-lg",
-          size === "md" ? "size-9 text-sm" : "size-7 text-xs",
-        )}
-        style={{ backgroundColor: `oklch(0.62 0.15 ${hue})` }}
-        aria-hidden
-      >
-        {initialsFor(participant.displayName)}
-      </span>
-      {presence !== undefined && participant.kind === "agent" ? (
-        <span
-          className={cn(
-            "absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-white dark:ring-zinc-950",
-            PRESENCE_STYLES[presence],
-          )}
-          title={PRESENCE_LABELS[presence]}
-        />
-      ) : null}
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center font-board text-white uppercase leading-none shadow-[inset_0_0_0_1px_rgb(255_255_255/0.18),inset_0_-3px_0_rgb(0_0_0/0.2)]",
+        size === "lg"
+          ? "h-12 w-12 text-3xl"
+          : size === "md"
+            ? "h-9 w-9 text-xl"
+            : "h-7 w-7 text-base",
+      )}
+      style={{
+        backgroundColor: participant.kind === "human" ? "#123226" : paintFor(participant.handle),
+      }}
+      aria-hidden
+    >
+      {codeFor(participant.handle)}
     </span>
   );
 }

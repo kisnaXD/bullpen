@@ -1,10 +1,14 @@
 import type { Message, Participant } from "@bullpenhq/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { LoaderCircle, MessagesSquare } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { useBullpen } from "../store.ts";
+import { warmupScene } from "../lib/lamps.ts";
+import { useBullpen, useReadOnly } from "../store.ts";
+import { AddAgentDialog } from "./AddAgentDialog.tsx";
+import { LampBoard } from "./LampBoard.tsx";
 import { MessageItem } from "./MessageItem.tsx";
+import { BUTTON_CLASS } from "./Modal.tsx";
 
 /** Consecutive messages from one author within this window share a single header. */
 const GROUP_WINDOW_MS = 5 * 60_000;
@@ -24,6 +28,7 @@ export function MessageList() {
   const focus = useBullpen((s) => s.focus);
   const history = useBullpen((s) => s.history);
   const loadOlder = useBullpen((s) => s.loadOlder);
+  const readOnly = useReadOnly();
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
   const [flash, setFlash] = useState<number | null>(null);
@@ -75,7 +80,7 @@ export function MessageList() {
   };
 
   if (messages.length === 0) {
-    return cursor === null ? <EmptyRoom /> : <div className="flex-1" />;
+    return cursor === null && !readOnly ? <EmptyRoom /> : <div className="flex-1" />;
   }
 
   return (
@@ -100,7 +105,7 @@ export function MessageList() {
                 ref={virtualizer.measureElement}
                 className={cn(
                   "absolute top-0 left-0 w-full transition-colors duration-700",
-                  flash === message.seq && "bg-amber-100/70 dark:bg-amber-900/30",
+                  flash === message.seq && "bg-bulb/30",
                 )}
                 style={{ transform: `translateY(${row.start}px)` }}
               >
@@ -125,7 +130,7 @@ function OlderStatus(props: { loading: boolean; error: string | null; onRetry: (
     <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center px-4">
       <div
         role="status"
-        className="pointer-events-auto flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+        className="pointer-events-auto flex items-center gap-2 border border-turf-300 bg-paper px-3 py-1 text-xs text-turf-600 shadow-sm dark:border-turf-800 dark:bg-turf-900 dark:text-turf-400"
       >
         {props.loading ? (
           <>
@@ -155,14 +160,37 @@ function isGrouped(previous: Message | undefined, message: Message): boolean {
 }
 
 function EmptyRoom() {
+  const hasAgents = useBullpen((s) => s.participants.some((p) => p.kind === "agent" && !p.removed));
+  const [adding, setAdding] = useState(false);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-      <MessagesSquare className="size-10 text-zinc-300 dark:text-zinc-700" aria-hidden />
-      <h2 className="mt-4 font-semibold">The bullpen is quiet</h2>
-      <p className="mt-1 max-w-sm text-sm text-zinc-500">
-        Add an agent from the sidebar, then give the team a goal. Mention someone with @handle to
-        put them to work.
-      </p>
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6">
+      <div className="w-full max-w-xl">
+        <LampBoard
+          cols={92}
+          rows={36}
+          scene={warmupScene}
+          still={1.9}
+          className="border-4 border-turf-950 dark:border-turf-800"
+        />
+        <h2 className="mt-6 font-board text-5xl uppercase leading-none">
+          {hasAgents ? "They're warmed up" : "Nobody's on call yet"}
+        </h2>
+        <p className="mt-2 max-w-md text-muted">
+          {hasAgents
+            ? "Say what you need below. Mention an agent with @ and it gets to work."
+            : "Connect the coding agents on your computer, or add any other agent by hand."}
+        </p>
+        {hasAgents ? null : (
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className={cn(BUTTON_CLASS, "mt-5 px-5 py-2.5 text-base")}
+          >
+            Add your first agent
+          </button>
+        )}
+      </div>
+      <AddAgentDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   );
 }

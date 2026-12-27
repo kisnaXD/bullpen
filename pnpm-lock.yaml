@@ -87,6 +87,12 @@ importers:
       '@clerk/react':
         specifier: 6.22.4
         version: 6.22.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@fontsource-variable/archivo':
+        specifier: 6.0.1
+        version: 6.0.1
+      '@fontsource/league-gothic':
+        specifier: 6.0.1
+        version: 6.0.1
       '@tanstack/react-virtual':
         specifier: 3.15.4
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1029,6 +1035,12 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
+
+  '@fontsource-variable/archivo@6.0.1':
+    resolution: {integrity: sha512-e28Wt+ngitAEXLJ71rhouPdTuZx9NPD7rN8jOwEk4Y5ptb7dkXnnK6jsU3tGoN8HcGiFSBiSwPtW4UL7CQHyXw==}
+
+  '@fontsource/league-gothic@6.0.1':
+    resolution: {integrity: sha512-atmyjvqfgl2U9bMaW2v+uWHOQ/q+llNUbN1/L6HM9gsrEq+63QiFwIKd8aG3Ki/tWvSKn5kFxSuNzp36g2omMw==}
 
   '@hono/node-server@2.1.13':
     resolution: {integrity: sha512-/GunSCimhJKMmv3jREzs5qk1DlWxjETtyxlqsQBSEsG7LUUeVpD2VEwrDsCqU4jdedRodnhJpOHW/64iugnQiw==}
@@ -3545,6 +3557,10 @@ snapshots:
       tabbable: 6.5.3
 
   '@floating-ui/utils@0.2.13': {}
+
+  '@fontsource-variable/archivo@6.0.1': {}
+
+  '@fontsource/league-gothic@6.0.1': {}
 
   '@hono/node-server@2.1.13(hono@4.13.27)':
     dependencies:

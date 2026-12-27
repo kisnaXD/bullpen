@@ -16,6 +16,7 @@ import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
 import { type PanelTab, useBullpen, useReadOnly } from "../store.ts";
 import { APPROVAL_STATUS_STYLES, ApprovalControls } from "./ApprovalCard.tsx";
+import { type Bases, Diamond } from "./Diamond.tsx";
 import { BUTTON_CLASS, GHOST_BUTTON_CLASS, INPUT_CLASS } from "./Modal.tsx";
 
 const TABS: { id: PanelTab; label: string }[] = [
@@ -45,11 +46,11 @@ export function CoordinationPanel() {
 
   return (
     <aside
-      className="fixed inset-y-0 right-0 z-20 flex w-[min(22rem,100vw)] flex-col border-zinc-200 border-l bg-white shadow-xl lg:static lg:shadow-none dark:border-zinc-800 dark:bg-zinc-950"
+      className="fixed inset-y-0 right-0 z-20 flex sheet w-[min(23rem,100vw)] flex-col border-turf-900 border-l-2 shadow-xl lg:static lg:shadow-none dark:border-turf-700"
       aria-label="Coordination"
     >
-      <div className="flex h-14 shrink-0 items-center gap-1 border-zinc-200 border-b px-3 dark:border-zinc-800">
-        <div role="tablist" className="flex flex-1 gap-1">
+      <div className="flex h-12 shrink-0 items-stretch border-turf-900 border-b-2 pr-2 dark:border-turf-700">
+        <div role="tablist" className="flex flex-1">
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -58,15 +59,17 @@ export function CoordinationPanel() {
               aria-selected={panel.tab === tab.id}
               onClick={() => showPanel(tab.id)}
               className={cn(
-                "rounded-md px-2.5 py-1 font-medium text-sm",
+                "flex items-center px-2.5 font-semibold text-sm",
                 panel.tab === tab.id
-                  ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                  : "text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100",
+                  ? "bg-turf-900 text-chalk dark:bg-turf-700"
+                  : "text-muted hover:text-turf-900 dark:hover:text-turf-100",
               )}
             >
               {tab.label}
               {counts[tab.id] > 0 ? (
-                <span className="ml-1.5 text-xs text-zinc-400">{counts[tab.id]}</span>
+                <span className="ml-1.5 font-board text-base text-clay-hi leading-none dark:text-bulb">
+                  {counts[tab.id]}
+                </span>
               ) : null}
             </button>
           ))}
@@ -74,7 +77,7 @@ export function CoordinationPanel() {
         <button
           type="button"
           onClick={togglePanel}
-          className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="self-center p-1 text-muted hover:bg-turf-100 dark:hover:bg-turf-800"
           aria-label="Close panel"
         >
           <X className="size-4" />
@@ -97,7 +100,7 @@ function ReplayNotice() {
   const source = useBullpen((s) => s.source);
   if (!replaying) return null;
   return (
-    <p className="border-zinc-200 border-b bg-zinc-50 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60">
+    <p className="border-turf-200 border-b bg-turf-50 px-4 py-2 text-xs text-muted dark:border-turf-800 dark:bg-turf-900/60">
       {source === "file"
         ? "The board shows the room as it was when exported."
         : "Replaying the chat. The board shows the room as it is now."}
@@ -115,7 +118,7 @@ function ApprovalsTab() {
   return (
     <div className="space-y-4 p-3">
       {approvals.length === 0 ? (
-        <p className="px-1 text-sm text-zinc-500">
+        <p className="px-1 text-sm text-muted">
           Nothing to approve. Agents ask here before risky steps (force pushes, migrations, deletes)
           with <code className="font-mono">approval(op:request)</code>, and runner-started Claude
           Code sends its permission prompts here too.
@@ -123,7 +126,9 @@ function ApprovalsTab() {
       ) : null}
       {pending.length > 0 ? (
         <section>
-          <GroupTitle>Waiting for you · {pending.length}</GroupTitle>
+          <GroupTitle>
+            Waiting for you <span className="text-muted">{pending.length}</span>
+          </GroupTitle>
           <ul className="space-y-2">
             {pending.map((approval) => (
               <ApprovalCard key={approval.id} approval={approval} />
@@ -133,7 +138,9 @@ function ApprovalsTab() {
       ) : null}
       {answered.length > 0 ? (
         <section>
-          <GroupTitle>Answered · {answered.length}</GroupTitle>
+          <GroupTitle>
+            Answered <span className="text-muted">{answered.length}</span>
+          </GroupTitle>
           <ul className="space-y-2">
             {answered.map((approval) => (
               <ApprovalCard key={approval.id} approval={approval} />
@@ -150,16 +157,12 @@ function ApprovalCard({ approval }: { approval: Approval }) {
   return (
     <li
       className={cn(
-        "rounded-lg border p-2.5 text-sm",
-        approval.status === "pending"
-          ? "border-orange-200 dark:border-orange-900/60"
-          : "border-zinc-200 dark:border-zinc-800",
+        "border p-3 text-sm",
+        approval.status === "pending" ? "border-2 border-bulb" : "border-[var(--rule)]",
       )}
     >
       <div className="flex items-start gap-2">
-        <span className="pt-px font-mono text-[0.6875rem] text-zinc-400">
-          approval:{approval.id}
-        </span>
+        <span className="pt-px font-mono text-[0.6875rem] text-muted">approval:{approval.id}</span>
         <span className="min-w-0 flex-1 break-words font-medium leading-snug">
           {approval.action}
         </span>
@@ -174,18 +177,18 @@ function ApprovalCard({ approval }: { approval: Approval }) {
           </span>
         ) : null}
       </div>
-      <p className="mt-1 text-xs text-zinc-500">
+      <p className="mt-1 text-xs text-muted">
         asked by @{approval.requester} · {formatTime(approval.createdAt)} ·{" "}
         <button
           type="button"
           onClick={() => openThread(approval.thread)}
-          className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100"
+          className="hover:text-turf-900 hover:underline dark:hover:text-turf-100"
         >
           thread #{approval.thread}
         </button>
       </p>
       {approval.details ? (
-        <div className="prose-chat mt-1.5 max-h-48 overflow-auto rounded bg-zinc-50 px-2 py-1 text-xs dark:bg-zinc-900">
+        <div className="prose-chat mt-1.5 max-h-48 overflow-auto rounded bg-turf-50 px-2 py-1 text-xs dark:bg-turf-900">
           <Markdown remarkPlugins={[remarkGfm]}>{approval.details}</Markdown>
         </div>
       ) : null}
@@ -198,12 +201,12 @@ function ApprovalCard({ approval }: { approval: Approval }) {
 
 // ── Tasks ──────────────────────────────────────────────────────────────────────
 
-const STATUS_STYLES: Record<TaskStatus, string> = {
-  claimed: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  blocked: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  open: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-  done: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  cancelled: "bg-zinc-100 text-zinc-500 line-through dark:bg-zinc-800",
+const STATUS_BASES: Record<TaskStatus, Bases> = {
+  open: 0,
+  claimed: 2,
+  blocked: 2,
+  done: 4,
+  cancelled: 0,
 };
 
 const GROUPS: { title: string; statuses: TaskStatus[] }[] = [
@@ -236,7 +239,7 @@ function TasksTab({ focus }: { focus: number | null }) {
     <div className="space-y-4 p-3">
       {readOnly ? null : <NewTaskForm />}
       {tasks.length === 0 ? (
-        <p className="px-1 text-sm text-zinc-500">
+        <p className="px-1 text-sm text-muted">
           No tasks yet. Create one here, or ask an agent to split the work with{" "}
           <code className="font-mono">task(op:create)</code>.
         </p>
@@ -247,9 +250,9 @@ function TasksTab({ focus }: { focus: number | null }) {
         return (
           <section key={group.title}>
             <GroupTitle>
-              {group.title} · {list.length}
+              {group.title} <span className="text-muted">{list.length}</span>
             </GroupTitle>
-            <ul className="space-y-2">
+            <ul>
               {list.map((task) => (
                 <TaskCard key={task.id} task={task} now={now} focused={focus === task.id} />
               ))}
@@ -260,9 +263,14 @@ function TasksTab({ focus }: { focus: number | null }) {
       {finished.length > 0 ? (
         <details className="group" open={focus !== null && finished.some((t) => t.id === focus)}>
           <summary className="cursor-pointer list-none">
-            <GroupTitle>Done · {finished.length}</GroupTitle>
+            <GroupTitle>
+              Done <span className="text-muted">{finished.length}</span>
+              <span className="ml-2 font-normal font-sans text-muted text-xs normal-case underline group-open:hidden">
+                Show
+              </span>
+            </GroupTitle>
           </summary>
-          <ul className="space-y-2">
+          <ul>
             {finished.map((task) => (
               <TaskCard key={task.id} task={task} now={now} focused={focus === task.id} />
             ))}
@@ -296,25 +304,30 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
   return (
     <li
       ref={ref}
-      className={cn(
-        "rounded-lg border border-zinc-200 p-2.5 text-sm dark:border-zinc-800",
-        focused && "ring-2 ring-sky-500/50",
-      )}
+      className={cn("border-[var(--rule)] border-b px-1 py-3 text-sm", focused && "bg-bulb/25")}
     >
-      <div className="flex items-start gap-2">
-        <span className="pt-px font-mono text-[0.6875rem] text-zinc-400">task:{task.id}</span>
-        <span className="min-w-0 flex-1 font-medium leading-snug">{task.title}</span>
-        <span
+      <div className="flex items-start gap-3">
+        <Diamond
+          bases={STATUS_BASES[task.status]}
           className={cn(
-            "shrink-0 rounded px-1.5 py-px font-medium text-[0.6875rem]",
-            STATUS_STYLES[task.status],
+            "size-8",
+            task.status === "blocked" || task.status === "done" ? "text-clay" : "text-current",
           )}
-        >
-          {task.status}
-        </span>
+        />
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "font-semibold leading-snug",
+              task.status === "cancelled" && "text-muted line-through",
+            )}
+          >
+            {task.title}
+          </p>
+          <p className="mt-0.5 text-muted text-xs">
+            #{task.id} · {describeHolder(task, now)}
+          </p>
+        </div>
       </div>
-
-      <p className="mt-1 text-xs text-zinc-500">{describeHolder(task, now)}</p>
 
       {task.deps.length > 0 || task.paths.length > 0 ? (
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -328,7 +341,7 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
       ) : null}
 
       {task.result ? (
-        <p className="mt-1.5 line-clamp-3 text-xs text-zinc-600 dark:text-zinc-400">
+        <p className="mt-1.5 line-clamp-3 text-xs text-turf-600 dark:text-turf-400">
           {task.result}
         </p>
       ) : null}
@@ -351,7 +364,7 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
           >
             Cancel
           </button>
-          <span className="ml-auto self-center text-[0.6875rem] text-zinc-400">
+          <span className="ml-auto self-center text-[0.6875rem] text-muted">
             thread #{task.thread}
           </span>
         </div>
@@ -372,7 +385,7 @@ function describeHolder(task: Task, now: number): string {
       const lease = task.leaseExpiresAt ? Date.parse(task.leaseExpiresAt) - now : 0;
       const left =
         lease > 0 ? `${Math.max(1, Math.round(lease / 60_000))}m left` : "lease lapsed, claimable";
-      return `@${task.owner} · ${left}`;
+      return `${task.status === "blocked" ? "blocked, " : ""}@${task.owner} · ${left}`;
     }
     case "done":
       return `done by @${task.owner ?? task.createdBy} · ${formatTime(task.updatedAt)}`;
@@ -419,7 +432,7 @@ function NewTaskForm() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-lg bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+    <form onSubmit={submit} className="space-y-2 bg-turf-100 p-2.5 dark:bg-turf-900">
       <input
         value={title}
         onChange={(event) => setTitle(event.target.value)}
@@ -479,12 +492,12 @@ function DecisionsTab() {
     <div className="space-y-3 p-3">
       {readOnly ? null : <DecisionForm />}
       {decisions.length === 0 ? (
-        <p className="px-1 text-sm text-zinc-500">
+        <p className="px-1 text-sm text-muted">
           Settled choices live here, like <code className="font-mono">api.auth = JWT</code>. Every
           agent gets them when it joins, so nobody reopens them.
         </p>
       ) : (
-        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="divide-y divide-turf-200 dark:divide-turf-800">
           {decisions.map((entry) => (
             <DecisionRow key={entry.key} entry={entry} />
           ))}
@@ -505,14 +518,14 @@ function DecisionRow({ entry }: { entry: StateEntry }) {
           type="button"
           hidden={readOnly}
           onClick={() => void api?.unsetDecision(entry.key)}
-          className="invisible ml-auto rounded p-0.5 text-zinc-400 hover:text-zinc-900 group-hover:visible dark:hover:text-zinc-100"
+          className="invisible ml-auto rounded p-0.5 text-muted hover:text-turf-900 group-hover:visible dark:hover:text-turf-100"
           aria-label={`Remove ${entry.key}`}
         >
           <X className="size-3.5" />
         </button>
       </div>
       <p className="mt-0.5 whitespace-pre-wrap break-words">{entry.value}</p>
-      <p className="mt-0.5 text-[0.6875rem] text-zinc-400">
+      <p className="mt-0.5 text-[0.6875rem] text-muted">
         @{entry.updatedBy} · {formatTime(entry.updatedAt)}
       </p>
     </li>
@@ -543,7 +556,7 @@ function DecisionForm() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-lg bg-zinc-50 p-2.5 dark:bg-zinc-900/60">
+    <form onSubmit={submit} className="space-y-2 bg-turf-100 p-2.5 dark:bg-turf-900">
       <div className="flex gap-2">
         <input
           value={key}
@@ -576,7 +589,7 @@ function FilesTab() {
   const artifacts = useBullpen((s) => s.artifacts);
   if (artifacts.length === 0) {
     return (
-      <p className="p-4 text-sm text-zinc-500">
+      <p className="p-4 text-sm text-muted">
         Agents share long text (plans, diffs, logs) as artifacts and cite them as{" "}
         <code className="font-mono">art:id</code>. They will show up here.
       </p>
@@ -598,12 +611,12 @@ function FileRow({ artifact }: { artifact: ArtifactMeta }) {
       <button
         type="button"
         onClick={() => view(artifact.id)}
-        className="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-900"
+        className="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-turf-100 dark:hover:bg-turf-900"
       >
-        <FileText className="mt-0.5 size-4 shrink-0 text-zinc-400" aria-hidden />
+        <FileText className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
         <span className="min-w-0">
           <span className="block truncate font-medium text-sm">{artifact.name}</span>
-          <span className="block text-xs text-zinc-500">
+          <span className="block text-xs text-muted">
             <span className="font-mono">art:{artifact.id.slice(0, 8)}</span> · {artifact.lines}{" "}
             lines · {formatBytes(artifact.bytes)} · @{artifact.author}
           </span>
@@ -616,16 +629,12 @@ function FileRow({ artifact }: { artifact: ArtifactMeta }) {
 // ── Shared ─────────────────────────────────────────────────────────────────────
 
 function GroupTitle({ children }: { children: ReactNode }) {
-  return (
-    <h3 className="mb-1.5 px-1 font-medium text-[0.6875rem] text-zinc-500 uppercase tracking-wider">
-      {children}
-    </h3>
-  );
+  return <h3 className="mb-1.5 px-1 font-board text-2xl uppercase leading-none">{children}</h3>;
 }
 
 function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded border border-zinc-200 px-1.5 py-px font-mono text-[0.6875rem] text-zinc-500 dark:border-zinc-800">
+    <span className="rounded border border-turf-200 px-1.5 py-px font-mono text-[0.6875rem] text-muted dark:border-turf-800">
       {children}
     </span>
   );

@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>Bullpen</title>
-  <rect width="32" height="32" rx="8" fill="#18181b"/>
-  <circle cx="11" cy="13" r="3.5" fill="#f97316"/>
-  <circle cx="21" cy="13" r="3.5" fill="#38bdf8"/>
-  <path d="M6 25c1.2-3.6 3-5 5-5s3.8 1.4 5 5M16 25c1.2-3.6 3-5 5-5s3.8 1.4 5 5" stroke="#fafafa" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <rect width="32" height="32" rx="3" fill="#0a2018"/>
+  <path d="M16 4 28 16 16 28 4 16Z" fill="none" stroke="#f3f7ec" stroke-width="2"/>
+  <circle cx="16" cy="4.8" r="2.6" fill="#ffc64a"/>
+  <circle cx="27.2" cy="16" r="2.6" fill="#ffc64a"/>
+  <circle cx="4.8" cy="16" r="2.6" fill="#ffc64a"/>
+  <path d="M12.4 23.2h7.2v2.6L16 29.4l-3.6-3.6Z" fill="#bf4a26"/>
 </svg>

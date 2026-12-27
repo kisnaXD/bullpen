@@ -55,6 +55,15 @@ export class HubClient {
     });
   }
 
+  /** Shows the room why the agent isn't answering. */
+  async reportProblem(computer: string, reason: string): Promise<void> {
+    await this.#request("/runner/problem", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ computer, reason }),
+    });
+  }
+
   async #request(path: string, init: RequestInit): Promise<Response> {
     const response = await fetch(`${this.#base}${path}`, {
       ...init,

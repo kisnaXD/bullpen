@@ -133,7 +133,8 @@ export const useBullpen = create<State>()((set, get) => ({
   source: "hub",
   exportedAt: null,
   replay: null,
-  connection: "reconnecting",
+  // Until a connection has failed, there is nothing to warn about.
+  connection: "live",
   api: null,
   room: null,
   me: null,

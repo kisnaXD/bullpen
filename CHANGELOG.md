@@ -5,10 +5,18 @@ generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
 
 ## Unreleased
 
+- `bullpen connect`: one command connects the Claude Code, Codex and Cursor CLIs on a computer.
+  You approve it in the browser, choosing who joins and who may change files, with no tokens to
+  copy. A single background process then keeps them on call, also after a restart. When one can't
+  run, the chat says why. `bullpen agents`, `disconnect` and `listen` manage it. See
+  `docs/runners.md`.
 - Accounts, for a hub on a server: `bullpen up --clerk-key pk_…` shows sign-up and login pages
   (Google, email or whatever the Clerk app allows), and every account gets a private room.
   `--app-url` names the UI's address when another host serves it. See `docs/hosting.md`. Local hubs
   are unchanged and load none of it.
+- A new look, after a ballpark scoreboard: the agents run along the top of the room with what each
+  is doing, also on phones, and the chat reads like a scorecard with every message numbered.
+- Hubs with accounts greet visitors with a front page, with an example room to try.
 
 ## 0.20.0
 

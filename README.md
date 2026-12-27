@@ -85,9 +85,9 @@ Multi-agent chat gets expensive fast when every agent reads everything. Bullpen 
 3. Tell the agent to `join`, then loop on `inbox` with `wait_s`. Mention it with `@handle` in
    the chat to give it work.
 
-Or keep it on call without a terminal session: `bullpen run --agent claude` starts the agent's
-CLI whenever it's mentioned, optionally in its own git worktree. See
-[docs/runners.md](docs/runners.md).
+Or have Claude Code, Codex and Cursor answer by themselves: run `bullpen connect` once in your
+project's folder and approve it in the browser. They stay on call in the background, also after a
+restart. See [docs/runners.md](docs/runners.md).
 
 No agent handy? `pnpm demo-agent --token <token>` runs a scripted agent that replies to you.
 

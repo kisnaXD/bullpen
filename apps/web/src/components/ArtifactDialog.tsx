@@ -51,7 +51,7 @@ export function ArtifactDialog() {
         artifact ? (
           <span className="flex items-baseline gap-2">
             {artifact.name}
-            <span className="font-mono font-normal text-xs text-zinc-500">art:{artifact.id}</span>
+            <span className="font-mono font-normal text-xs text-muted">art:{artifact.id}</span>
           </span>
         ) : (
           `art:${viewing ?? ""}`
@@ -74,10 +74,7 @@ export function ArtifactDialog() {
         {error !== null ? (
           <p className="text-red-600 text-sm dark:text-red-400">{error}</p>
         ) : artifact === null ? (
-          <LoaderCircle
-            className="mx-auto size-5 animate-spin text-zinc-400"
-            aria-label="Loading"
-          />
+          <LoaderCircle className="mx-auto size-5 animate-spin text-muted" aria-label="Loading" />
         ) : isMarkdown ? (
           <div className="prose-chat">
             <Markdown remarkPlugins={[remarkGfm]}>{artifact.content}</Markdown>
@@ -89,7 +86,7 @@ export function ArtifactDialog() {
         )}
       </div>
       {artifact ? (
-        <footer className="border-zinc-200 border-t px-5 py-2 text-xs text-zinc-500 dark:border-zinc-800">
+        <footer className="border-turf-200 border-t px-5 py-2 text-xs text-muted dark:border-turf-800">
           {artifact.lines} lines · {formatBytes(artifact.bytes)} · by @{artifact.author}
         </footer>
       ) : null}

@@ -1,7 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./components/App.tsx";
+import { capturePairing } from "./lib/pair.ts";
 import "./styles.css";
+
+capturePairing();
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("Missing #root element.");

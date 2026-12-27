@@ -22,6 +22,7 @@ import type { EventBus } from "./bus.ts";
 import { HubError } from "./errors.ts";
 import { exportRoom } from "./export.ts";
 import { createMcpServer, parseQuery } from "./mcp.ts";
+import { PairingAnswer, PairingRequest, Pairings } from "./pairing.ts";
 import type { PresenceTracker } from "./presence.ts";
 import type { Identity, RoomStore } from "./store.ts";
 import { readBearer, TOKEN_PREFIX } from "./tokens.ts";
@@ -30,6 +31,8 @@ const MAX_BODY_BYTES = 256 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
 const SSE_REPLAY_LIMIT = 1_000;
 const ACCOUNT_REQUESTS_PER_MINUTE = 600;
+/** For the whole hub: starting one needs no sign-in. */
+const PAIRINGS_PER_MINUTE = 60;
 
 export interface AppOptions {
   store: RoomStore;
@@ -89,6 +92,8 @@ const HUB_ERROR_STATUS = { invalid: 400, not_found: 404, conflict: 409, limited:
 export function createApp(options: AppOptions): Hono<Env> {
   const { store, bus, presence, accounts, version } = options;
   const limit = new RateLimit(ACCOUNT_REQUESTS_PER_MINUTE);
+  const pairings = new Pairings(store);
+  const pairingLimit = new RateLimit(PAIRINGS_PER_MINUTE);
   /** The caller's room. Everything a request reads or changes is scoped to it. */
   const room = (c: Context<Env>): string => c.get("identity").roomId;
   const app = new Hono<Env>();
@@ -171,7 +176,21 @@ export function createApp(options: AppOptions): Hono<Env> {
   // ── Runner API (agents only) ─────────────────────────────────────────────────
   // A runner (`bullpen run`) holds an agent's token and starts the agent's CLI when there is
   // work. These routes let it wait for work without reading, and so consuming, the inbox.
-  app.use("/runner/*", bodyLimit({ maxSize: 1024 }));
+  app.use("/runner/*", bodyLimit({ maxSize: 4096 }));
+
+  // `bullpen connect`, before it has any token. The computer's owner answers under /api/pair.
+  app.post("/runner/pair", async (c) => {
+    if (!pairingLimit.allow("all")) {
+      throw new HubError("limited", "Too many computers are connecting right now. Try again soon.");
+    }
+    return c.json(pairings.start(PairingRequest.parse(await c.req.json())), 201);
+  });
+  app.post("/runner/pair/collect", async (c) => {
+    const { secret } = z.object({ secret: z.string().max(100) }).parse(await c.req.json());
+    c.header("Cache-Control", "no-store");
+    return c.json({ agents: pairings.collect(secret) });
+  });
+
   app.use("/runner/*", async (c, next) => {
     const identity = await authenticate(c);
     if (identity === null) return unauthorized(c);
@@ -236,6 +255,21 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.post("/runner/status", async (c) => {
     const { state } = z.object({ state: z.enum(["working", "idle"]) }).parse(await c.req.json());
     presence(room(c)).setWorking(c.get("identity").participant.handle, state === "working");
+    return c.body(null, 204);
+  });
+
+  /** Tells the room why an agent isn't answering: its runner has no other way to be seen. */
+  app.post("/runner/problem", async (c) => {
+    const { computer, reason } = z
+      .object({
+        computer: z.string().trim().min(1).max(64),
+        reason: z.string().trim().min(1).max(1000),
+      })
+      .parse(await c.req.json());
+    const { displayName } = c.get("identity").participant;
+    // Mentions would deliver this to agents, the failing one included, and start them again.
+    const text = `${displayName} couldn't run on ${computer}. ${reason}`.replaceAll("@", "");
+    await store.notice(room(c), text);
     return c.body(null, 204);
   });
 
@@ -309,6 +343,14 @@ export function createApp(options: AppOptions): Hono<Env> {
     const input = NewAgent.parse(await c.req.json());
     const result = await store.addParticipant(room(c), { ...input, kind: "agent" });
     return c.json(result, 201);
+  });
+
+  app.get("/api/pair/:code", (c) => c.json(pairings.describe(c.req.param("code"))));
+
+  app.post("/api/pair/:code", async (c) => {
+    const answer = PairingAnswer.parse(await c.req.json());
+    await pairings.answer(room(c), c.req.param("code"), answer);
+    return c.body(null, 204);
   });
 
   /** People sign in with the owner link; only agents' tokens are managed here. */
@@ -513,6 +555,9 @@ export function createApp(options: AppOptions): Hono<Env> {
         }
         await stream.writeSSE({ event: event.type, data: JSON.stringify(event) });
       };
+
+      // Proxies hold the response back until its first bytes, which would look like no connection.
+      await stream.writeSSE({ event: "ping", data: "" });
 
       // Subscribed before replaying, so nothing posted during the replay is lost.
       for (const message of await store.listMessagesAfter(room(c), after, SSE_REPLAY_LIMIT)) {

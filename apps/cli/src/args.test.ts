@@ -172,4 +172,20 @@ describe("parseCommand", () => {
       expect(() => parseCommand(["status", "--", "x"])).toThrow(UsageError);
     });
   });
+
+  it("parses the commands for connected agents", () => {
+    expect(parseCommand(["connect", "--url", "https://hub.test", "--worktree"])).toEqual({
+      kind: "connect",
+      url: "https://hub.test",
+      cwd: undefined,
+      worktree: true,
+    });
+    expect(parseCommand(["connect"])).toMatchObject({ url: "http://localhost:4317" });
+    expect(parseCommand(["disconnect", "@codex"])).toMatchObject({ handle: "codex", all: false });
+    expect(parseCommand(["disconnect", "--all"])).toMatchObject({ handle: undefined, all: true });
+    expect(() => parseCommand(["disconnect"])).toThrow(/needs an agent/);
+    expect(() => parseCommand(["disconnect", "codex", "--all"])).toThrow(UsageError);
+    expect(() => parseCommand(["connect", "--url", "ftp://x"])).toThrow(/http\(s\)/);
+    expect(() => parseCommand(["status", "--all"])).toThrow(/--all is for disconnect/);
+  });
 });

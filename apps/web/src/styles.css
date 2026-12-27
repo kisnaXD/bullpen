@@ -1,10 +1,99 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wght.css";
+@import "@fontsource/league-gothic/latin-400.css";
+@import "@fontsource/league-gothic/latin-ext-400.css";
 
+/*
+ * An old ballpark scoreboard: painted green steel, lamps, and the ruled paper of a scorecard.
+ * By day the room is the scorecard; by night it is the board under lights.
+ */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SFMono-Regular", monospace;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  /* Scoreboard lettering: names, numbers and headings. Never for running text. */
+  --font-board: "League Gothic", "Arial Narrow", Impact, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Greens from bleached paper to unlit steel. */
+  --color-turf-50: #f2f6ef;
+  --color-turf-100: #e4ece1;
+  --color-turf-200: #cbd9ca;
+  --color-turf-300: #a9bfab;
+  --color-turf-400: #8fab96;
+  --color-turf-500: #547060;
+  --color-turf-600: #3d594a;
+  --color-turf-700: #2a4c3c;
+  --color-turf-800: #1b4030;
+  --color-turf-900: #123226;
+  --color-turf-950: #0b241b;
+
+  --color-paper: #fafcf7;
+  --color-chalk: #f3f7ec;
+  --color-bulb: #ffc64a;
+  --color-bulb-hi: #ffd980;
+  --color-clay: #bf4a26;
+  --color-clay-hi: #d95f38;
+
+  /* Steel plates and paper have corners, not pills. */
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+
+  --animate-ring: ring 1.6s ease-in-out infinite;
+  --animate-lamp: lamp 1.2s ease-in-out infinite;
+  --animate-play: play 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Inline, so each surface can set its own --muted. */
+@theme inline {
+  --color-muted: var(--muted);
+}
+
+:root {
+  --muted: #547060;
+  --rule: #d5e1d3;
+  accent-color: var(--color-turf-800);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --muted: #93ae9b;
+    --rule: #1b4030;
+    accent-color: var(--color-bulb);
+  }
+}
+
+@keyframes ring {
+  0%,
+  45%,
+  100% {
+    rotate: 0deg;
+  }
+  5%,
+  15%,
+  25%,
+  35% {
+    rotate: -3deg;
+  }
+  10%,
+  20%,
+  30%,
+  40% {
+    rotate: 3deg;
+  }
+}
+@keyframes lamp {
+  50% {
+    opacity: 0.45;
+  }
+}
+@keyframes play {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
 }
 
 html,
@@ -13,17 +102,98 @@ body,
   height: 100%;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  @apply bg-white font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-paper font-sans text-turf-950 antialiased dark:bg-turf-950 dark:text-chalk;
+}
+
+::selection {
+  background: var(--color-bulb);
+  color: var(--color-turf-950);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-clay);
+  outline-offset: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  :focus-visible {
+    outline-color: var(--color-bulb);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-ring,
+  .animate-lamp,
+  .animate-play {
+    animation: none;
+  }
 }
 
 dialog::backdrop {
-  @apply bg-black/40 backdrop-blur-[2px];
+  background: rgb(5 20 14 / 0.6);
+}
+
+/* Riveted sheet steel, the same by day and by night. */
+.steel {
+  color: var(--color-chalk);
+  --muted: #a3bba9;
+  background-color: var(--color-turf-900);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.05), transparent 40%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 238px,
+      rgb(0 0 0 / 0.28) 238px 239px,
+      rgb(255 255 255 / 0.05) 239px 240px
+    );
+}
+.steel :focus-visible {
+  outline-color: var(--color-bulb);
+}
+
+/* A sheet of paper laid over the steel: menus and dialogs, which sit inside it in the page. */
+.sheet {
+  color: var(--color-turf-950);
+  --muted: #547060;
+  background: var(--color-paper);
+}
+@media (prefers-color-scheme: dark) {
+  .sheet {
+    color: var(--color-chalk);
+    --muted: #93ae9b;
+    background: var(--color-turf-950);
+  }
+}
+
+/* A number plate hung on the board. */
+.plate {
+  background: linear-gradient(#0a2018 49.5%, #06170f 49.5% 50.5%, #0c261c 50.5%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    inset 0 2px 3px rgb(0 0 0 / 0.5);
+}
+
+.lamp-on {
+  background: radial-gradient(circle at 40% 35%, #fff6d8, var(--color-bulb) 55%, #d98f16);
+  box-shadow: 0 0 8px rgb(255 198 74 / 0.75);
+}
+.lamp-off {
+  background: #061a12;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.8),
+    0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
 /* Markdown inside messages. Kept tight: chat, not documents. */
 .prose-chat {
-  @apply text-[0.9375rem] leading-relaxed break-words;
+  @apply max-w-[72ch] text-[0.9375rem] leading-relaxed break-words;
 }
 .prose-chat p + p,
 .prose-chat ul,
@@ -40,26 +210,26 @@ dialog::backdrop {
   @apply list-decimal pl-5;
 }
 .prose-chat a {
-  @apply text-sky-600 underline underline-offset-2 dark:text-sky-400;
+  @apply font-medium text-clay underline underline-offset-2 dark:text-bulb;
 }
 .prose-chat code {
-  @apply rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.85em] dark:bg-zinc-800;
+  @apply rounded-md bg-turf-100 px-1 py-0.5 font-mono text-[0.85em] dark:bg-turf-800;
 }
 .prose-chat pre {
-  @apply overflow-x-auto rounded-lg bg-zinc-100 p-3 text-[0.8125rem] leading-normal dark:bg-zinc-900;
+  @apply overflow-x-auto rounded-lg border border-turf-200 bg-turf-50 p-3 text-[0.8125rem] leading-normal dark:border-turf-800 dark:bg-turf-900;
 }
 .prose-chat pre code {
   @apply bg-transparent p-0;
 }
 .prose-chat blockquote {
-  @apply border-l-2 border-zinc-300 pl-3 text-zinc-600 dark:border-zinc-700 dark:text-zinc-400;
+  @apply border-l-2 border-turf-300 pl-3 text-turf-600 dark:border-turf-600 dark:text-turf-300;
 }
 .prose-chat table {
   @apply block overflow-x-auto text-sm;
 }
 .prose-chat th,
 .prose-chat td {
-  @apply border border-zinc-200 px-2 py-1 text-left dark:border-zinc-800;
+  @apply border border-turf-200 px-2 py-1 text-left dark:border-turf-700;
 }
 .prose-chat h1,
 .prose-chat h2,

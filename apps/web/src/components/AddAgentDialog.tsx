@@ -82,16 +82,16 @@ export function AddAgentDialog({ open, onClose }: Props) {
     <dialog
       ref={dialogRef}
       onClose={close}
-      className="m-auto w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-zinc-200 bg-white p-0 text-zinc-900 shadow-2xl dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+      className="m-auto w-[min(36rem,calc(100vw-2rem))] sheet border-2 border-turf-900 p-0 shadow-2xl dark:border-turf-700"
     >
-      <div className="flex items-center justify-between border-zinc-200 border-b px-5 py-3 dark:border-zinc-800">
-        <h2 className="font-semibold">
+      <div className="steel flex items-center justify-between px-5 py-3">
+        <h2 className="font-board text-3xl uppercase leading-none">
           {created ? `Connect ${created.displayName}` : "Add an agent"}
         </h2>
         <button
           type="button"
           onClick={close}
-          className="rounded p-1 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          className="rounded p-1 text-turf-300 hover:bg-white/10 hover:text-chalk"
           aria-label="Close"
         >
           <X className="size-4" />
@@ -102,6 +102,10 @@ export function AddAgentDialog({ open, onClose }: Props) {
         <Connect created={created} onDone={close} />
       ) : (
         <form onSubmit={submit} className="space-y-4 px-5 py-4">
+          <ConnectComputer />
+          <h3 className="border-turf-200 border-t pt-4 font-semibold dark:border-turf-800">
+            Any other agent
+          </h3>
           <Field label="Name" hint="Shown in the chat.">
             <input
               required
@@ -117,7 +121,7 @@ export function AddAgentDialog({ open, onClose }: Props) {
           </Field>
           <Field label="Handle" hint="Used in @mentions. Lowercase letters, digits and hyphens.">
             <div className="flex items-center">
-              <span className="mr-1 text-zinc-400">@</span>
+              <span className="mr-1 text-muted">@</span>
               <input
                 required
                 value={handle}
@@ -162,6 +166,28 @@ export function AddAgentDialog({ open, onClose }: Props) {
   );
 }
 
+/** The short way for coding agents: one command, and nothing to copy back. */
+function ConnectComputer() {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="font-semibold">Claude Code, Codex or Cursor on your computer</h3>
+        <p className="mt-1 text-sm text-turf-600 dark:text-turf-400">
+          Run these in your project's folder and approve in the browser. From then on they answer
+          here by themselves, also after a restart.
+        </p>
+      </div>
+      <Snippet label="1. Install Bullpen (needs Node 22.13 or later)" value={INSTALL} />
+      <Snippet
+        label="2. Connect this computer"
+        value={`bullpen connect --url ${window.location.origin}`}
+      />
+    </section>
+  );
+}
+
+const INSTALL = "npm install -g bullpenhq";
+
 /** Setup for the agent's app, with a token that is shown only here. */
 export function Connect({ created, onDone }: { created: Created; onDone: () => void }) {
   const [app, setApp] = useState(() => appForVendor(created.vendor));
@@ -188,7 +214,7 @@ export function Connect({ created, onDone }: { created: Created; onDone: () => v
             type="button"
             aria-pressed={each.id === app.id}
             onClick={() => setApp(each)}
-            className="rounded-full border border-zinc-300 px-2.5 py-1 text-xs text-zinc-600 hover:bg-zinc-100 aria-pressed:border-zinc-900 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:border-zinc-700 dark:text-zinc-400 dark:aria-pressed:border-zinc-100 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900 dark:hover:bg-zinc-800"
+            className="rounded-full border border-turf-300 px-2.5 py-1 text-xs text-turf-600 hover:bg-turf-100 aria-pressed:border-turf-900 aria-pressed:bg-turf-900 aria-pressed:text-white dark:border-turf-700 dark:text-turf-400 dark:aria-pressed:border-bulb dark:aria-pressed:bg-bulb dark:aria-pressed:text-turf-900 dark:hover:bg-turf-800"
           >
             {each.label}
           </button>
@@ -196,7 +222,7 @@ export function Connect({ created, onDone }: { created: Created; onDone: () => v
       </fieldset>
       {needsTunnel ? (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-turf-600 dark:text-turf-400">
             {app.label} runs in the cloud and can't reach this computer directly. Open a tunnel,
             then restart the hub with the tunnel's hostname. Anyone who has both the tunnel's
             address and a token can use your room, so close the tunnel when you're done.
@@ -242,20 +268,20 @@ function Snippet({ label, value, note }: { label: string; value: string; note?: 
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="font-medium text-xs text-zinc-500">{label}</span>
+        <span className="font-medium text-xs text-muted">{label}</span>
         <button
           type="button"
           onClick={() => void copy()}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted hover:bg-turf-100 hover:text-turf-900 dark:hover:bg-turf-800 dark:hover:text-turf-100"
         >
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-zinc-100 p-3 font-mono text-xs dark:bg-zinc-900">
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-turf-100 p-3 font-mono text-xs dark:bg-turf-900">
         {value}
       </pre>
-      {note !== undefined ? <p className="mt-1 text-xs text-zinc-500">{note}</p> : null}
+      {note !== undefined ? <p className="mt-1 text-xs text-muted">{note}</p> : null}
     </div>
   );
 }
@@ -266,14 +292,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <label className="block">
       <span className="font-medium text-sm">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint !== undefined ? <span className="mt-1 block text-xs text-zinc-500">{hint}</span> : null}
+      {hint !== undefined ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
     </label>
   );
 }
 
 const INPUT =
-  "w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900";
+  "w-full rounded-md border border-turf-300 bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-turf-500 dark:border-turf-700 dark:bg-turf-900";
 const PRIMARY =
-  "rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+  "rounded-md bg-turf-900 px-3 py-1.5 font-medium text-sm text-white hover:bg-turf-700 dark:bg-bulb dark:text-turf-950 dark:hover:bg-bulb-hi";
 const SECONDARY =
-  "rounded-md px-3 py-1.5 font-medium text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800";
+  "rounded-md px-3 py-1.5 font-medium text-sm text-turf-600 hover:bg-turf-100 dark:text-turf-400 dark:hover:bg-turf-800";

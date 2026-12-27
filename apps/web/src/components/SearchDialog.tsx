@@ -127,8 +127,8 @@ function SearchBody() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 border-zinc-200 border-b px-5 py-2.5 dark:border-zinc-800">
-        <Search className="size-4 shrink-0 text-zinc-400" aria-hidden />
+      <div className="flex items-center gap-2 border-turf-200 border-b px-5 py-2.5 dark:border-turf-800">
+        <Search className="size-4 shrink-0 text-muted" aria-hidden />
         <input
           data-autofocus
           value={query}
@@ -136,17 +136,17 @@ function SearchBody() {
           onKeyDown={onKeyDown}
           placeholder="Search messages and files"
           aria-label="Search query"
-          className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-zinc-400"
+          className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-turf-400"
         />
-        {busy ? <LoaderCircle className="size-4 animate-spin text-zinc-400" aria-hidden /> : null}
+        {busy ? <LoaderCircle className="size-4 animate-spin text-muted" aria-hidden /> : null}
       </div>
       <div ref={listRef} className="max-h-[55vh] overflow-y-auto py-1">
         {error !== null ? (
           <p className="px-5 py-4 text-red-600 text-sm">{error}</p>
         ) : results === null ? (
-          <p className="px-5 py-4 text-sm text-zinc-500">{SEARCH_SYNTAX}</p>
+          <p className="px-5 py-4 text-sm text-muted">{SEARCH_SYNTAX}</p>
         ) : hits.length === 0 ? (
-          <p className="px-5 py-4 text-sm text-zinc-500">Nothing matches.</p>
+          <p className="px-5 py-4 text-sm text-muted">Nothing matches.</p>
         ) : (
           <>
             {results.messages.length > 0 ? (
@@ -186,7 +186,7 @@ function SearchBody() {
                         {hit.kind}
                       </span>
                     ) : null}
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-muted">
                       #{hit.seq} · {formatWhen(hit.createdAt)}
                     </span>
                   </>
@@ -205,14 +205,14 @@ function SearchBody() {
                 onHover={setSelected}
                 onChoose={() => choose({ type: "artifact", hit })}
                 icon={
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-zinc-100 text-zinc-500 dark:bg-zinc-800">
+                  <span className="flex size-7 items-center justify-center rounded-lg bg-turf-100 text-muted dark:bg-turf-800">
                     <FileText className="size-4" aria-hidden />
                   </span>
                 }
                 title={
                   <>
                     <span className="font-medium">{hit.name}</span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-muted">
                       art:{hit.id.slice(0, 8)} · {hit.lines} lines, {formatBytes(hit.bytes)} · by @
                       {hit.author}
                     </span>
@@ -224,7 +224,7 @@ function SearchBody() {
           </>
         )}
       </div>
-      <p className="border-zinc-200 border-t px-5 py-2 text-[11px] text-zinc-500 dark:border-zinc-800">
+      <p className="border-turf-200 border-t px-5 py-2 text-[11px] text-muted dark:border-turf-800">
         ↑↓ to move · Enter to open · Esc to close
       </p>
     </div>
@@ -233,7 +233,7 @@ function SearchBody() {
 
 function SectionTitle({ children, more }: { children: string; more: boolean }) {
   return (
-    <h3 className="flex items-baseline gap-2 px-5 pt-2 pb-1 font-semibold text-[11px] text-zinc-500 uppercase tracking-wide">
+    <h3 className="flex items-baseline gap-2 px-5 pt-2 pb-1 font-semibold text-[11px] text-muted uppercase tracking-wide">
       {children}
       {more ? (
         <span className="font-normal normal-case tracking-normal">
@@ -263,19 +263,19 @@ function HitRow({ index, active, onHover, onChoose, icon, title, snippet }: HitR
       onMouseMove={() => onHover(index)}
       className={cn(
         "flex w-full gap-3 px-5 py-2 text-left",
-        active && "bg-zinc-100 dark:bg-zinc-800/70",
+        active && "bg-turf-100 dark:bg-turf-800/70",
       )}
     >
       <span className="mt-0.5">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 text-sm">{title}</span>
-        <span className="mt-0.5 line-clamp-2 block text-sm text-zinc-600 dark:text-zinc-400">
+        <span className="mt-0.5 line-clamp-2 block text-sm text-turf-600 dark:text-turf-400">
           {snippetParts(snippet).map((part, i) =>
             part.match ? (
               <mark
                 // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
                 key={i}
-                className="rounded-sm bg-amber-200/80 px-px text-zinc-900 dark:bg-amber-500/30 dark:text-amber-100"
+                className="rounded-sm bg-amber-200/80 px-px text-turf-900 dark:bg-amber-500/30 dark:text-amber-100"
               >
                 {part.text}
               </mark>

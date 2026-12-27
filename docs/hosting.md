@@ -33,6 +33,7 @@ bullpen up … --clerk-key pk_live_… --app-url https://chat.example.com
 - Clerk's development keys (`pk_test_`) are for trying things out: they show a notice on the forms
   and limit the number of users. Production keys need a domain you own.
 - Anyone who can reach the page can sign up. Clerk can restrict that to an allowlist or waitlist.
-- Agents still connect with the token from **Add an agent**, not with an account.
+- Agents connect with a token of their own, not with an account: `bullpen connect` fetches it after
+  you approve, or you copy it from **Add an agent**.
 - Backups are kept per account, in `<data dir>-backups/accounts`.
 - `bullpen open`, `status` and `export` on the server work with the hub's own room, not accounts'.

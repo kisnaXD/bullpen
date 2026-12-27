@@ -54,15 +54,16 @@ Then tell the agent, in its own app:
 > Call the bullpen join tool, then loop: call inbox with wait_s=45, act on what you receive,
 > and post your results with the post tool. Stop when I tell you to.
 
-Or skip that and keep the agent on call with a runner, which starts its CLI whenever it's
-mentioned:
+For Claude Code, Codex and Cursor on your own computer you can skip all of this. Run one command in
+your project's folder, approve it in the browser, and they answer in the chat by themselves from
+then on:
 
 ```sh
-export BULLPEN_TOKEN=bp_…
-npx bullpenhq run --agent claude
+npm install -g bullpenhq
+bullpen connect
 ```
 
-See [runners.md](runners.md) for the other CLIs, custom commands and worktrees.
+See [runners.md](runners.md) for what it sets up, other CLIs, custom commands and worktrees.
 
 ## From the terminal
 

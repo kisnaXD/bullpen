@@ -7,7 +7,12 @@ export const HELP = `Bullpen: agents from every vendor, on one team.
 
 Usage
   bullpen up [options]     Start the hub and open the group chat
-  bullpen run [options]    Keep an agent on call: start its CLI when messages arrive
+  bullpen connect [options] Connect this computer's Claude Code, Codex and Cursor, and keep
+                           them on call in the background from then on
+  bullpen agents           The agents connected on this computer
+  bullpen disconnect <handle>  Disconnect one (or --all)
+  bullpen listen           Keep the connected agents on call from this terminal instead
+  bullpen run [options]    Keep a single agent on call, with a command of your own if you like
   bullpen open             Open the running hub's group chat again (new link not needed)
   bullpen status           Is the hub running? The room at a glance
   bullpen export [options] Save the room as JSON (re-openable for replay) or Markdown
@@ -38,6 +43,11 @@ Options for "open", "status", "export", "import" and "doctor"
                       here, never overwriting. Works whether or not the hub is running.
   --replace           import: replace a room that already has messages, after backing it
                       up. Stop the hub first.
+
+Options for "connect"
+  --url <url>         The room's address (default $BULLPEN_URL or http://localhost:4317)
+  --cwd <path>        The folder the agents work in (default: here)
+  --worktree          Give each agent its own git worktree and branch, bullpen/<handle>
 
 Options for "run"
   --agent <preset>    ${PRESETS.map((p) => p.id).join(", ")}. Arguments after -- are added to it.
@@ -87,6 +97,10 @@ export type Command =
       /** A path, "-" for stdout, or undefined for the default name in the current directory. */
       output: string | undefined;
     }
+  | { kind: "connect"; url: string; cwd: string | undefined; worktree: boolean }
+  | { kind: "agents" }
+  | { kind: "listen" }
+  | { kind: "disconnect"; handle: string | undefined; all: boolean }
   | {
       kind: "run";
       url: string;
@@ -109,7 +123,19 @@ export class UsageError extends Error {}
 /** A command that could not do its job; reported without a stack trace. */
 export class CliError extends Error {}
 
-const COMMANDS = ["up", "run", "open", "status", "export", "import", "doctor"] as const;
+const COMMANDS = [
+  "up",
+  "connect",
+  "agents",
+  "disconnect",
+  "listen",
+  "run",
+  "open",
+  "status",
+  "export",
+  "import",
+  "doctor",
+] as const;
 
 export function parseCommand(
   argv: readonly string[],
@@ -148,6 +174,7 @@ export function parseCommand(
       format: { type: "string" },
       output: { type: "string", short: "o" },
       replace: { type: "boolean" },
+      all: { type: "boolean" },
     },
   });
 
@@ -168,9 +195,28 @@ export function parseCommand(
     if (passthrough.length > 0) throw new UsageError('"import" takes no arguments after --.');
     return { kind: "import", dataDir: values["data-dir"], file, replace: values.replace ?? false };
   }
+  if (values.all && command !== "disconnect") throw new UsageError("--all is for disconnect.");
+  if (command === "disconnect") {
+    const [raw, extra] = rest;
+    if (extra !== undefined) throw new UsageError(`Unexpected argument "${extra}".`);
+    const all = values.all ?? false;
+    if ((raw !== undefined) === all) {
+      throw new UsageError("disconnect needs an agent: bullpen disconnect <handle>, or --all");
+    }
+    return { kind: "disconnect", handle: raw?.replace(/^@/, ""), all };
+  }
   if (rest.length > 0) throw new UsageError(`Unexpected argument "${rest[0]}".`);
   if (command === "run") return parseRun(values, passthrough, env);
   if (passthrough.length > 0) throw new UsageError(`"${command}" takes no arguments after --.`);
+  if (command === "connect") {
+    return {
+      kind: "connect",
+      url: hubUrl(values.url, env),
+      cwd: values.cwd,
+      worktree: values.worktree ?? false,
+    };
+  }
+  if (command === "agents" || command === "listen") return { kind: command };
   if (values.print && command !== "open") throw new UsageError("--print is for open.");
   if ((values.format !== undefined || values.output !== undefined) && command !== "export") {
     throw new UsageError("--format and --output are for export.");
@@ -264,10 +310,7 @@ function parseRun(
   }
   if (!token.startsWith("bp_")) throw new UsageError("That doesn't look like a Bullpen token.");
 
-  const url = values.url ?? env.BULLPEN_URL ?? DEFAULT_HUB_URL;
-  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
-    throw new UsageError(`--url must be an http(s) URL, got "${url}".`);
-  }
+  const url = hubUrl(values.url, env);
 
   let spec: { preset: string; extraArgs: string[] } | { custom: AgentCommand };
   if (values.agent !== undefined) {
@@ -299,6 +342,17 @@ function parseRun(
     timeoutMinutes: positiveInt("--timeout", values.timeout, 20, 24 * 60),
     prompt: values.prompt,
   };
+}
+
+function hubUrl(
+  flag: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+): string {
+  const url = flag ?? env.BULLPEN_URL ?? DEFAULT_HUB_URL;
+  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
+    throw new UsageError(`--url must be an http(s) URL, got "${url}".`);
+  }
+  return url;
 }
 
 function positiveInt(flag: string, raw: string | undefined, fallback: number, max: number): number {

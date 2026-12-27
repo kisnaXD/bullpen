@@ -68,7 +68,7 @@ export function ThreadDialog() {
         {error !== null ? (
           <p className="px-5 py-4 text-red-600 text-sm">{error}</p>
         ) : thread === null ? (
-          <div className="flex justify-center py-10 text-zinc-400">
+          <div className="flex justify-center py-10 text-muted">
             <LoaderCircle className="size-5 animate-spin" aria-label="Loading" />
           </div>
         ) : (
@@ -76,7 +76,7 @@ export function ThreadDialog() {
             {item(thread.root)}
             {thread.summary !== null ? item(thread.summary) : null}
             {thread.skipped > 0 ? (
-              <p className="px-5 py-2 text-center text-xs text-zinc-500">
+              <p className="px-5 py-2 text-center text-xs text-muted">
                 {thread.skipped} earlier {thread.skipped === 1 ? "reply" : "replies"} not shown
                 {thread.summary !== null ? " (covered by the summary)" : ""}
               </p>
@@ -116,7 +116,7 @@ function ThreadReply({ root }: { root: number }) {
   return (
     <form
       onSubmit={submit}
-      className="space-y-2 border-zinc-200 border-t px-5 py-3 dark:border-zinc-800"
+      className="space-y-2 border-turf-200 border-t px-5 py-3 dark:border-turf-800"
     >
       <textarea
         value={text}
@@ -130,7 +130,7 @@ function ThreadReply({ root }: { root: number }) {
         className={INPUT_CLASS}
       />
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+        <label className="flex items-center gap-1.5 text-xs text-turf-600 dark:text-turf-400">
           <input
             type="checkbox"
             checked={asSummary}

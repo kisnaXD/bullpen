@@ -28,35 +28,60 @@ import { useBullpen, useReadOnly } from "../store.ts";
 import { ArtifactDialog } from "./ArtifactDialog.tsx";
 import { Composer } from "./Composer.tsx";
 import { CoordinationPanel } from "./CoordinationPanel.tsx";
+import { Lineup } from "./Lineup.tsx";
 import { MessageList } from "./MessageList.tsx";
 import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
+import { PairDialog } from "./PairDialog.tsx";
 import { ReplayBar } from "./ReplayBar.tsx";
 import { SearchDialog } from "./SearchDialog.tsx";
-import { Sidebar } from "./Sidebar.tsx";
 import { ThreadDialog } from "./ThreadDialog.tsx";
+import { Wordmark } from "./Wordmark.tsx";
 
 // Loaded only on a hub with accounts: a local hub never downloads any of Clerk.
 const Accounts = lazy(() => import("./Accounts.tsx"));
+const Landing = lazy(() => import("./Landing.tsx"));
 const AccountButton = lazy(() =>
   import("./Accounts.tsx").then((module) => ({ default: module.AccountButton })),
 );
 
 export function App() {
   const clerkKey = useBullpen((s) => s.clerkKey);
+  const phase = useBullpen((s) => s.phase);
+  // Visitors see the front page at once; Clerk loads behind it. It only waits for Clerk where
+  // someone was signed in, whose room comes next.
+  const [visitor] = useState(() => !wasSignedIn() && window.location.pathname === "/");
   if (clerkKey === null) return <Room />;
-  return (
+  const landing = (
     <Suspense fallback={<Loading />}>
-      <Accounts clerkKey={clerkKey} loading={<Loading />} openExport={<OpenExport />}>
-        <Room />
-      </Accounts>
+      <Landing openExport={<OpenExport />} />
     </Suspense>
   );
+  const front = visitor && phase === "account";
+  return (
+    <>
+      {front ? landing : null}
+      <Suspense fallback={front ? null : <Loading />}>
+        <Accounts
+          clerkKey={clerkKey}
+          loading={front ? null : <Loading />}
+          landing={front ? null : landing}
+        >
+          <Room />
+        </Accounts>
+      </Suspense>
+    </>
+  );
+}
+
+/** Clerk's own marker, readable before its script has loaded: 0 or absent when signed out. */
+function wasSignedIn(): boolean {
+  return /(?:^|; )__client_uat[^=]*=[1-9]/.test(document.cookie);
 }
 
 function Loading() {
   return (
     <Centered>
-      <LoaderCircle className="size-6 animate-spin text-zinc-400" aria-label="Loading" />
+      <LoaderCircle className="size-6 animate-spin text-muted" aria-label="Loading" />
     </Centered>
   );
 }
@@ -83,11 +108,13 @@ function Room() {
   if (phase === "unauthorized") {
     return (
       <Centered>
-        <KeyRound className="size-8 text-zinc-400" aria-hidden />
-        <h1 className="mt-4 font-semibold text-lg">Open Bullpen from your terminal</h1>
-        <p className="mt-2 max-w-sm text-center text-sm text-zinc-500">
+        <KeyRound className="size-8 text-muted" aria-hidden />
+        <h1 className="mt-4 font-board text-4xl uppercase leading-none">
+          Open Bullpen from your terminal
+        </h1>
+        <p className="mt-2 max-w-sm text-center text-sm text-muted">
           Run{" "}
-          <code className="rounded bg-zinc-100 px-1 font-mono dark:bg-zinc-800">bullpen up</code>{" "}
+          <code className="rounded bg-turf-100 px-1 font-mono dark:bg-turf-800">bullpen up</code>{" "}
           and open the link it prints. The link carries your owner token, which changes every time
           the hub starts.
         </p>
@@ -100,12 +127,12 @@ function Room() {
     return (
       <Centered>
         <TriangleAlert className="size-8 text-amber-500" aria-hidden />
-        <h1 className="mt-4 font-semibold text-lg">Can't reach the hub</h1>
-        <p className="mt-2 max-w-sm text-center text-sm text-zinc-500">{error}</p>
+        <h1 className="mt-4 font-board text-4xl uppercase leading-none">Can't reach the hub</h1>
+        <p className="mt-2 max-w-sm text-center text-sm text-muted">{error}</p>
         <button
           type="button"
           onClick={() => void init()}
-          className="mt-4 rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          className="mt-4 rounded-md bg-turf-900 px-3 py-1.5 font-medium text-sm text-white hover:bg-turf-700 dark:bg-bulb dark:text-turf-950 dark:hover:bg-bulb-hi"
         >
           Try again
         </button>
@@ -121,17 +148,22 @@ function Room() {
   }
 
   return (
-    <div className="flex h-full">
-      <Sidebar />
-      <main className="flex min-w-0 flex-1 flex-col">
+    <div className="flex h-full flex-col">
+      <div className="steel relative z-10 shrink-0 shadow-[0_4px_12px_rgb(0_0_0/0.25)]">
         <RoomHeader />
-        <MessageList />
-        <Footer />
-      </main>
-      <CoordinationPanel />
+        <Lineup />
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">
+          <MessageList />
+          <Footer />
+        </main>
+        <CoordinationPanel />
+      </div>
       <ArtifactDialog />
       <ThreadDialog />
       <SearchDialog />
+      <PairDialog />
     </div>
   );
 }
@@ -171,7 +203,7 @@ function OpenExport({ label = "Open an export" }: { label?: string }) {
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+        className="flex items-center gap-1.5 rounded-md border border-turf-300 px-3 py-1.5 text-sm hover:bg-turf-100 dark:border-turf-700 dark:hover:bg-turf-800"
       >
         <FileUp className="size-4" aria-hidden /> {label}
       </button>
@@ -186,7 +218,7 @@ function OpenExport({ label = "Open an export" }: { label?: string }) {
       {error !== null ? (
         <p className="max-w-sm text-center text-red-600 text-sm dark:text-red-400">{error}</p>
       ) : (
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-muted">
           Replays a room exported from Bullpen. Nothing is uploaded.
         </p>
       )}
@@ -219,7 +251,7 @@ function SearchButton() {
     <button
       type="button"
       onClick={() => openSearch(true)}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-turf-300 hover:bg-white/10 hover:text-chalk"
       title="Search messages and files (Ctrl+K or /)"
     >
       <Search className="size-4" aria-hidden />
@@ -263,7 +295,7 @@ function SessionMenu() {
         type="button"
         onClick={() => void replay()}
         disabled={replaying || preparing || !hasMessages}
-        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:hover:bg-transparent dark:text-zinc-400 dark:hover:bg-zinc-800"
+        className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-turf-300 hover:bg-white/10 hover:text-chalk disabled:opacity-40 disabled:hover:bg-transparent"
         title="Replay the conversation from the start"
       >
         <History className="size-4" aria-hidden />
@@ -271,13 +303,13 @@ function SessionMenu() {
       </button>
       <details ref={menu} className="relative">
         <summary
-          className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          className="flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1 text-sm text-turf-300 hover:bg-white/10 hover:text-chalk"
           title={error ?? "Download this room"}
         >
           <Download className={cn("size-4", error !== null && "text-red-500")} aria-hidden />
           <span className="hidden lg:inline">Export</span>
         </summary>
-        <div className="absolute right-0 z-30 mt-1 w-60 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="absolute right-0 z-30 mt-1 w-60 sheet border border-turf-300 p-1 shadow-lg dark:border-turf-700">
           <MenuItem
             title="JSON"
             detail="Everything, re-openable here for replay"
@@ -299,10 +331,10 @@ function MenuItem(props: { title: string; detail: string; onClick: () => void })
     <button
       type="button"
       onClick={props.onClick}
-      className="block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"
+      className="block w-full rounded-md px-2.5 py-1.5 text-left hover:bg-turf-100 dark:hover:bg-turf-800"
     >
       <span className="block font-medium text-sm">{props.title}</span>
-      <span className="block text-xs text-zinc-500">{props.detail}</span>
+      <span className="block text-xs text-muted">{props.detail}</span>
     </button>
   );
 }
@@ -343,13 +375,13 @@ function NotifyMenu() {
   return (
     <details className="relative">
       <summary
-        className="flex cursor-pointer list-none items-center rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+        className="flex cursor-pointer list-none items-center rounded-md p-1.5 text-turf-300 hover:bg-white/10 hover:text-chalk"
         title={state === "on" ? "Notifications are on" : "Notifications are off"}
       >
         <Icon className="size-4" aria-hidden />
         <span className="sr-only">Notifications</span>
       </summary>
-      <div className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="absolute right-0 z-30 mt-1 w-72 sheet border border-turf-300 p-3 shadow-lg dark:border-turf-700">
         <label className="flex items-center justify-between gap-3">
           <span className="font-medium text-sm">Desktop notifications</span>
           <input
@@ -357,10 +389,10 @@ function NotifyMenu() {
             checked={state === "on"}
             disabled={busy || state === "blocked" || state === "unsupported"}
             onChange={() => void toggle()}
-            className="size-4 accent-zinc-900 dark:accent-zinc-100"
+            className="size-4 accent-turf-900 dark:accent-bulb"
           />
         </label>
-        <p className="mt-1.5 text-xs text-zinc-500">{NOTIFY_DETAIL[state]}</p>
+        <p className="mt-1.5 text-xs text-muted">{NOTIFY_DETAIL[state]}</p>
       </div>
     </details>
   );
@@ -371,13 +403,13 @@ function ExportBadge() {
   const exportedAt = useBullpen((s) => s.exportedAt);
   const init = useBullpen((s) => s.init);
   return (
-    <span className="flex items-center gap-2 rounded-full bg-zinc-100 py-0.5 pr-1 pl-2.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+    <span className="flex items-center gap-2 bg-white/10 py-1 pr-1 pl-2.5 text-xs">
       Export
       {exportedAt !== null ? ` · ${new Date(exportedAt).toLocaleDateString()}` : ""}
       <button
         type="button"
         onClick={() => void init()}
-        className="rounded-full px-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700"
+        className="px-1.5 font-semibold text-bulb hover:underline"
         title="Close the export"
       >
         Close
@@ -405,22 +437,28 @@ function RoomHeader() {
   const [editing, setEditing] = useState(false);
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-zinc-200 border-b px-5 dark:border-zinc-800">
-      <h1 className="shrink-0 truncate font-semibold"># {room?.name}</h1>
+    <header className="flex h-14 shrink-0 items-center gap-3 px-3 sm:px-4">
+      <h1 className="shrink-0">
+        <Wordmark compact className="text-3xl [&>img]:size-7" />
+        {room !== null && room.name !== "Bullpen" ? (
+          <span className="sr-only">: {room.name}</span>
+        ) : null}
+      </h1>
       <button
         type="button"
         onClick={() => setEditing(true)}
         disabled={readOnly}
-        className="group hidden min-w-0 items-center gap-1.5 text-left text-sm text-zinc-500 hover:text-zinc-900 md:flex dark:hover:text-zinc-100"
+        className="group hidden min-w-0 items-center gap-1.5 border-chalk/20 border-l pl-3 text-left text-sm text-turf-300 hover:text-chalk md:flex"
         title={room?.charter || "Set a charter: standing instructions every agent gets on join"}
       >
         <span className="truncate">{room?.charter || "Add a charter"}</span>
         <Pencil className="size-3 shrink-0 opacity-0 group-hover:opacity-100" aria-hidden />
       </button>
-      <div className="ml-auto flex shrink-0 items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
         {connection === "reconnecting" ? (
-          <span className="flex items-center gap-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 text-xs dark:bg-amber-950 dark:text-amber-300">
-            <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
+          <span className="flex items-center gap-1.5 px-2 py-0.5 text-bulb text-xs">
+            <LoaderCircle className="size-3 animate-spin" aria-hidden />
+            <span className="max-sm:sr-only">Reconnecting</span>
           </span>
         ) : null}
         <SearchButton />
@@ -430,10 +468,11 @@ function RoomHeader() {
           <button
             type="button"
             onClick={() => showPanel("approvals")}
-            className="flex items-center gap-1.5 rounded-full bg-orange-100 px-2.5 py-0.5 font-medium text-orange-800 text-xs hover:bg-orange-200 dark:bg-orange-950 dark:text-orange-300 dark:hover:bg-orange-900"
+            className="flex items-center gap-1.5 bg-bulb px-2.5 py-1 font-semibold text-turf-950 text-xs hover:bg-bulb-hi"
+            title="Approvals waiting for you"
           >
             <ShieldAlert className="size-3.5" aria-hidden />
-            {pendingApprovals} waiting for approval
+            {pendingApprovals} <span className="hidden sm:inline">waiting for you</span>
           </button>
         ) : null}
         <button
@@ -441,15 +480,15 @@ function RoomHeader() {
           onClick={togglePanel}
           aria-pressed={panelOpen}
           className={cn(
-            "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800",
-            panelOpen && "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100",
+            "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-turf-300 hover:bg-white/10 hover:text-chalk",
+            panelOpen && "bg-white/10 text-chalk",
           )}
           title="Approvals, tasks, decisions and files"
         >
           <ListChecks className="size-4" aria-hidden />
           <span className="hidden sm:inline">Board</span>
           {activeTasks > 0 ? (
-            <span className="rounded-full bg-sky-600 px-1.5 text-[0.6875rem] text-white">
+            <span className="plate px-1.5 py-0.5 font-board text-bulb text-sm leading-none">
               {activeTasks}
             </span>
           ) : null}
@@ -494,7 +533,7 @@ function CharterDialog({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Modal open={open} onClose={onClose} title="Room charter">
       <form onSubmit={save} className="space-y-3 px-5 py-4">
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted">
           Standing instructions every agent receives when it joins: the goal, the rules, who leads.
         </p>
         <textarea

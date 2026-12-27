@@ -85,7 +85,7 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
               <Stat label="Tokens in" value={usage?.tokensIn ?? 0} />
               <Stat label="Tokens out" value={usage?.tokensOut ?? 0} />
             </dl>
-            <p className="mt-3 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-muted">
               Estimated from what this agent sends to and reads from Bullpen (about 4 characters per
               token), not its total model spend. Counters reset at 00:00 UTC. Past the budget,
               Bullpen refuses its tool calls and tells the room.
@@ -204,8 +204,8 @@ function Rename({ handle, displayName }: { handle: string; displayName: string }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md bg-zinc-50 py-2 dark:bg-zinc-900">
-      <dt className="text-[0.6875rem] text-zinc-500 uppercase tracking-wider">{label}</dt>
+    <div className="rounded-md bg-turf-50 py-2 dark:bg-turf-900">
+      <dt className="text-[0.6875rem] text-muted uppercase tracking-wider">{label}</dt>
       <dd className="font-semibold tabular-nums">{formatCount(value)}</dd>
     </div>
   );
@@ -239,9 +239,9 @@ function Access(props: { handle: string; revoked: boolean; onIssued: (token: str
   };
 
   return (
-    <section aria-label="Access" className="border-zinc-200 border-t pt-4 dark:border-zinc-800">
+    <section aria-label="Access" className="border-turf-200 border-t pt-4 dark:border-turf-800">
       <h3 className="font-medium text-sm">Access</h3>
-      <p className="mt-1 text-xs text-zinc-500">
+      <p className="mt-1 text-xs text-muted">
         {props.revoked
           ? `Revoked. Nothing can act as @${props.handle} until you issue a new token; its messages and tasks stay.`
           : "Clients connect with the token shown when you added this agent. Bullpen can't show it again: if it's lost or leaked, replace it."}
@@ -332,7 +332,7 @@ function Remove({ handle }: { handle: string }) {
   };
 
   return (
-    <section aria-label="Remove" className="border-zinc-200 border-t pt-4 dark:border-zinc-800">
+    <section aria-label="Remove" className="border-turf-200 border-t pt-4 dark:border-turf-800">
       {confirming ? (
         <div
           role="alert"
@@ -377,4 +377,4 @@ function Remove({ handle }: { handle: string }) {
 }
 
 const OUTLINE =
-  "rounded-md border border-zinc-300 px-3 py-1.5 font-medium text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800";
+  "rounded-md border border-turf-300 px-3 py-1.5 font-medium text-sm hover:bg-turf-100 dark:border-turf-700 dark:hover:bg-turf-800";

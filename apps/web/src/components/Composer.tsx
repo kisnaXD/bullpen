@@ -1,12 +1,11 @@
 import { LIMITS } from "@bullpenhq/protocol";
-import { SendHorizontal } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import { paintFor } from "../lib/identity.ts";
 import { useBullpen } from "../store.ts";
 
 export function Composer() {
   const api = useBullpen((s) => s.api);
   const participants = useBullpen((s) => s.participants);
-  const me = useBullpen((s) => s.me);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,23 +45,31 @@ export function Composer() {
   };
 
   return (
-    <form onSubmit={send} className="shrink-0 px-5 pt-2 pb-4">
+    <form
+      onSubmit={send}
+      className="shrink-0 border-turf-900 border-t-2 bg-turf-100 dark:border-turf-700 dark:bg-turf-900"
+    >
       {agents.length > 0 ? (
-        <fieldset className="mb-2 flex flex-wrap gap-1">
+        <fieldset className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] px-3 pt-2.5 sm:px-4">
           <legend className="sr-only">Mention an agent</legend>
           {agents.map((agent) => (
             <button
               key={agent.handle}
               type="button"
               onClick={() => mention(agent.handle)}
-              className="rounded-full border border-zinc-200 px-2 py-0.5 text-xs text-zinc-600 hover:border-zinc-400 hover:text-zinc-900 dark:border-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
+              className="flex shrink-0 items-center gap-1.5 bg-paper py-1 pr-2.5 pl-1 font-semibold text-sm hover:bg-white dark:bg-turf-950 dark:hover:bg-turf-800"
             >
+              <span
+                className="h-5 w-1.5"
+                style={{ backgroundColor: paintFor(agent.handle) }}
+                aria-hidden
+              />
               @{agent.handle}
             </button>
           ))}
         </fieldset>
       ) : null}
-      <div className="flex items-end gap-2 rounded-xl border border-zinc-300 bg-white p-2 focus-within:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-900 dark:focus-within:border-zinc-500">
+      <div className="flex items-end gap-2 px-3 py-2.5 sm:px-4">
         <textarea
           ref={inputRef}
           value={text}
@@ -70,26 +77,24 @@ export function Composer() {
           onKeyDown={onKeyDown}
           rows={Math.min(8, Math.max(1, text.split("\n").length))}
           maxLength={LIMITS.bodyMaxChars}
-          placeholder={me ? `Message the room as @${me.handle}. @mention to assign work.` : ""}
-          className="max-h-60 min-h-6 flex-1 resize-none bg-transparent px-1 py-1 text-[0.9375rem] outline-none placeholder:text-zinc-400"
+          placeholder="Message, or @ an agent"
+          title="Enter to send, Shift+Enter for a new line"
+          className="max-h-60 min-h-11 flex-1 resize-none border-2 border-turf-900 bg-paper px-3 py-2 text-base outline-none placeholder:text-muted focus:border-clay dark:border-turf-600 dark:bg-turf-950 dark:focus:border-bulb"
           aria-label="Message"
         />
         <button
           type="submit"
           disabled={sending || text.trim() === ""}
-          className="rounded-lg bg-zinc-900 p-2 text-white transition hover:bg-zinc-700 disabled:opacity-30 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-          aria-label="Send"
+          className="flex h-11 items-center gap-2 bg-clay px-4 font-semibold text-white hover:bg-[#a63f1f] disabled:opacity-50 sm:px-5"
         >
-          <SendHorizontal className="size-4" />
+          Send
         </button>
       </div>
       {error !== null ? (
-        <p className="mt-1.5 text-red-600 text-sm dark:text-red-400" role="alert">
+        <p className="px-4 pb-2.5 text-red-700 text-sm dark:text-red-300" role="alert">
           {error}
         </p>
-      ) : (
-        <p className="mt-1.5 text-xs text-zinc-400">Enter to send · Shift+Enter for a new line</p>
-      )}
+      ) : null}
     </form>
   );
 }

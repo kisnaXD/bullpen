@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { HubRequestError, type WaitResult } from "./client.ts";
 import { locateAgentCli } from "./executables.ts";
 import { type AgentCommand, buildCommand, defaultPrompt, type Preset } from "./presets.ts";
@@ -42,7 +43,13 @@ export interface RunnerOptions {
 }
 
 export class RunnerError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** `hub`: the hub can't be reached or refuses the token. `agent`: its CLI doesn't work. */
+    readonly side: "hub" | "agent" = "agent",
+    /** The last thing the CLI printed. */
+    readonly output = "",
+  ) {
     super(message);
     this.name = "RunnerError";
   }
@@ -61,6 +68,7 @@ export class Runner {
   readonly #controller = new AbortController();
   readonly #runs: number[] = [];
   #configDir: string | null = null;
+  #lastLines: string[] = [];
 
   constructor(options: RunnerOptions) {
     this.#options = {
@@ -136,6 +144,8 @@ export class Runner {
                 (succeeded
                   ? "Check that the command can reach Bullpen's MCP tools (try running it yourself)."
                   : "The command keeps failing; its output is above. Try running it yourself."),
+              "agent",
+              this.#lastLines.join("\n"),
             );
           }
         } else {
@@ -162,6 +172,7 @@ export class Runner {
     this.#runs.push(now());
     log(`${pending} new for @${handle}; starting ${command.file}.`);
     const started = now();
+    this.#lastLines = [];
     await hub.setStatus("working").catch(() => {});
     try {
       const file = this.#options.locate(command.file) ?? command.file;
@@ -177,7 +188,11 @@ export class Runner {
             BULLPEN_HANDLE: handle,
           },
           timeoutMs: this.#options.timeoutMs,
-          onLine: (line) => log(`  │ ${line}`),
+          onLine: (line) => {
+            log(`  │ ${line}`);
+            const text = stripVTControlCharacters(line).trim();
+            if (text !== "") this.#lastLines = [...this.#lastLines, text].slice(-3);
+          },
           signal: this.#controller.signal,
         },
       );
@@ -249,9 +264,10 @@ function describeHubError(error: unknown, baseUrl: string): Error {
     return new RunnerError(
       `The hub at ${baseUrl} rejected the token (${error.message}). Use the agent's token ` +
         'from "Add an agent", not the owner link.',
+      "hub",
     );
   }
-  return new RunnerError(`Can't reach the hub at ${baseUrl}: ${errorMessage(error)}`);
+  return new RunnerError(`Can't reach the hub at ${baseUrl}: ${errorMessage(error)}`, "hub");
 }
 
 function isMissingExecutable(error: unknown): boolean {
