@@ -132,4 +132,21 @@ describe("backups", () => {
     await schedule.stop();
     expect(saved("2026-12-10.json").messages).toHaveLength(3);
   });
+
+  it("backs up each account's room in a folder of its own", async () => {
+    const errors: unknown[] = [];
+    const schedule = scheduleBackups({
+      dataDir,
+      read: async () => room(["main"]),
+      accounts: async () => ["user_ada", "user_bob"],
+      readAccount: async (id) => room([id]),
+      onError: (error) => errors.push(error),
+    });
+    await schedule.stop();
+    expect(errors).toEqual([]);
+    for (const id of ["user_ada", "user_bob"]) {
+      const path = latestBackup(join(backupsDir(dataDir), "accounts", id));
+      expect(readFileSync(path ?? "", "utf8")).toContain(id);
+    }
+  });
 });

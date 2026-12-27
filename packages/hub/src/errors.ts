@@ -4,7 +4,7 @@
  */
 export class HubError extends Error {
   constructor(
-    readonly code: "not_found" | "conflict" | "invalid",
+    readonly code: "not_found" | "conflict" | "invalid" | "limited",
     message: string,
   ) {
     super(message);

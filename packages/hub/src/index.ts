@@ -1,3 +1,4 @@
+export { type AccountProvider, clerkAccounts, clerkDomain } from "./accounts.ts";
 export { EventBus } from "./bus.ts";
 export { HubError } from "./errors.ts";
 export { exportRoom } from "./export.ts";

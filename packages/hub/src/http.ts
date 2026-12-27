@@ -17,23 +17,29 @@ import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { type AccountProvider, RateLimit } from "./accounts.ts";
 import type { EventBus } from "./bus.ts";
 import { HubError } from "./errors.ts";
 import { exportRoom } from "./export.ts";
 import { createMcpServer, parseQuery } from "./mcp.ts";
 import type { PresenceTracker } from "./presence.ts";
 import type { Identity, RoomStore } from "./store.ts";
-import { readBearer } from "./tokens.ts";
+import { readBearer, TOKEN_PREFIX } from "./tokens.ts";
 
 const MAX_BODY_BYTES = 256 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
 const SSE_REPLAY_LIMIT = 1_000;
+const ACCOUNT_REQUESTS_PER_MINUTE = 600;
 
 export interface AppOptions {
   store: RoomStore;
   bus: EventBus;
-  presence: PresenceTracker;
+  /** Presence is tracked per room. */
+  presence: (roomId: string) => PresenceTracker;
+  /** The room of whoever runs the hub, opened with the owner link. */
   roomId: string;
+  /** Set to let people sign in with accounts, each with a room of their own. */
+  accounts?: AccountProvider;
   version: string;
   /**
    * `Host` header values the hub answers to. Anything else is rejected, which blocks
@@ -78,8 +84,13 @@ const Budget = z.object({
 });
 const Rename = z.object({ displayName: z.string().trim().min(1).max(64) });
 
+const HUB_ERROR_STATUS = { invalid: 400, not_found: 404, conflict: 409, limited: 429 } as const;
+
 export function createApp(options: AppOptions): Hono<Env> {
-  const { store, bus, presence, roomId, version } = options;
+  const { store, bus, presence, accounts, version } = options;
+  const limit = new RateLimit(ACCOUNT_REQUESTS_PER_MINUTE);
+  /** The caller's room. Everything a request reads or changes is scoped to it. */
+  const room = (c: Context<Env>): string => c.get("identity").roomId;
   const app = new Hono<Env>();
 
   app.use("*", async (c, next) => {
@@ -95,7 +106,7 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.onError((error, c) => {
     if (error instanceof HubError) {
-      const status = error.code === "not_found" ? 404 : error.code === "conflict" ? 409 : 400;
+      const status = HUB_ERROR_STATUS[error.code];
       return c.json({ error: error.message }, status);
     }
     if (error instanceof z.ZodError) {
@@ -108,8 +119,20 @@ export function createApp(options: AppOptions): Hono<Env> {
   const authenticate = async (c: Context<Env>): Promise<Identity | null> => {
     const token = readBearer(c.req.header("authorization"));
     if (token === null) return null;
-    const identity = await store.authenticate(token);
-    return identity?.roomId === roomId ? identity : null;
+    let identity: Identity | null;
+    if (token.startsWith(TOKEN_PREFIX)) {
+      identity = await store.authenticate(token);
+    } else {
+      const account = (await accounts?.verify(token)) ?? null;
+      identity = account === null ? null : await store.accountOwner(account);
+    }
+    if (identity === null || identity.roomId === options.roomId) return identity;
+    // Rooms other than the hub's own belong to accounts.
+    if (accounts === undefined) return null;
+    if (!limit.allow(identity.roomId)) {
+      throw new HubError("limited", "Too many requests from this account. Wait a minute.");
+    }
+    return identity;
   };
 
   const unauthorized = (c: Context<Env>) => {
@@ -130,7 +153,7 @@ export function createApp(options: AppOptions): Hono<Env> {
     const server = createMcpServer({
       store,
       bus,
-      presence,
+      presence: presence(identity.roomId),
       identity,
       version,
       permissionTool,
@@ -176,16 +199,16 @@ export function createApp(options: AppOptions): Hono<Env> {
       .parse(c.req.query("wait_s"));
     const signal = c.req.raw.signal;
     const check = async () => {
-      const participant = await store.getParticipant(roomId, me);
+      const participant = await store.getParticipant(room(c), me);
       if (participant === null) throw new HubError("not_found", `No participant @${me}.`);
       return {
         handle: me,
-        pending: await store.pendingCount(roomId, me),
-        paused: await store.usage.overBudget(roomId, participant),
+        pending: await store.pendingCount(room(c), me),
+        paused: await store.usage.overBudget(room(c), participant),
       };
     };
 
-    const release = presence.touch(me, { waiting: waitSeconds > 0 });
+    const release = presence(room(c)).touch(me, { waiting: waitSeconds > 0 });
     try {
       const deadline = Date.now() + waitSeconds * 1000;
       let state = await check();
@@ -193,10 +216,10 @@ export function createApp(options: AppOptions): Hono<Env> {
         const woke = await bus.waitFor(
           (event) =>
             (event.type === "message.posted" &&
-              event.message.roomId === roomId &&
+              event.message.roomId === room(c) &&
               event.message.author !== me) ||
             (event.type === "participant.updated" &&
-              event.roomId === roomId &&
+              event.roomId === room(c) &&
               event.participant.handle === me),
           deadline - Date.now(),
           signal,
@@ -212,11 +235,17 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.post("/runner/status", async (c) => {
     const { state } = z.object({ state: z.enum(["working", "idle"]) }).parse(await c.req.json());
-    presence.setWorking(c.get("identity").participant.handle, state === "working");
+    presence(room(c)).setWorking(c.get("identity").participant.handle, state === "working");
     return c.body(null, 204);
   });
 
   // ── Owner API (humans only) ──────────────────────────────────────────────────
+  // Read before signing in: how to sign in.
+  app.get("/api/config", (c) => {
+    c.header("Cache-Control", "no-cache");
+    return c.json({ clerkKey: accounts?.clerkKey ?? null });
+  });
+
   app.use("/api/*", async (c, next) => {
     const identity = await authenticate(c);
     if (identity === null) return unauthorized(c);
@@ -228,20 +257,21 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.get("/api/room", async (c) => {
-    const [room, participants, tasks, decisions, artifacts, usage, approvals] = await Promise.all([
-      store.getRoom(roomId),
-      store.listParticipants(roomId),
-      store.tasks.list(roomId, { all: true, limit: 200 }),
-      store.decisions.list(roomId),
-      store.artifacts.list(roomId),
-      store.usage.listDay(roomId),
-      store.approvals.list(roomId, { all: true }),
-    ]);
+    const [details, participants, tasks, decisions, artifacts, usage, approvals] =
+      await Promise.all([
+        store.getRoom(room(c)),
+        store.listParticipants(room(c)),
+        store.tasks.list(room(c), { all: true, limit: 200 }),
+        store.decisions.list(room(c)),
+        store.artifacts.list(room(c)),
+        store.usage.listDay(room(c)),
+        store.approvals.list(room(c), { all: true }),
+      ]);
     return c.json({
-      room,
+      room: details,
       me: c.get("identity").participant,
       participants,
-      presence: presence.snapshot(),
+      presence: presence(room(c)).snapshot(),
       tasks,
       decisions,
       artifacts,
@@ -253,7 +283,7 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.put("/api/room/charter", async (c) => {
     const { charter } = Charter.parse(await c.req.json());
-    await store.setCharter(roomId, charter);
+    await store.setCharter(room(c), charter);
     return c.body(null, 204);
   });
 
@@ -264,27 +294,27 @@ export function createApp(options: AppOptions): Hono<Env> {
     const before = Seq.parse(c.req.query("before"));
     const messages =
       after === undefined
-        ? await store.listRecentMessages(roomId, limit, before)
-        : await store.listMessagesAfter(roomId, after, limit);
+        ? await store.listRecentMessages(room(c), limit, before)
+        : await store.listMessagesAfter(room(c), after, limit);
     return c.json({ messages });
   });
 
   app.post("/api/messages", async (c) => {
     const input = PostInput.parse(await c.req.json());
-    const message = await store.post(roomId, c.get("identity").participant.handle, input);
+    const message = await store.post(room(c), c.get("identity").participant.handle, input);
     return c.json({ message }, 201);
   });
 
   app.post("/api/participants", async (c) => {
     const input = NewAgent.parse(await c.req.json());
-    const result = await store.addParticipant(roomId, { ...input, kind: "agent" });
+    const result = await store.addParticipant(room(c), { ...input, kind: "agent" });
     return c.json(result, 201);
   });
 
   /** People sign in with the owner link; only agents' tokens are managed here. */
   const agentHandle = async (c: Context<Env>): Promise<string> => {
     const handle = Handle.parse(c.req.param("handle"));
-    const participant = await store.getParticipant(roomId, handle);
+    const participant = await store.getParticipant(room(c), handle);
     if (participant === null) throw new HubError("not_found", `No participant @${handle}.`);
     if (participant.kind !== "agent") {
       throw new HubError("invalid", "Only agents are managed here.");
@@ -296,28 +326,30 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.patch("/api/participants/:handle", async (c) => {
     const { displayName } = Rename.parse(await c.req.json());
     return c.json({
-      participant: await store.renameParticipant(roomId, await agentHandle(c), displayName),
+      participant: await store.renameParticipant(room(c), await agentHandle(c), displayName),
     });
   });
 
   app.delete("/api/participants/:handle", async (c) => {
     const me = c.get("identity").participant.handle;
-    return c.json({ participant: await store.removeParticipant(roomId, await agentHandle(c), me) });
+    return c.json({
+      participant: await store.removeParticipant(room(c), await agentHandle(c), me),
+    });
   });
 
   app.post("/api/participants/:handle/token", async (c) => {
-    const token = await store.rotateToken(roomId, await agentHandle(c));
+    const token = await store.rotateToken(room(c), await agentHandle(c));
     return c.json({ token });
   });
 
   app.delete("/api/participants/:handle/token", async (c) => {
-    return c.json({ participant: await store.revokeToken(roomId, await agentHandle(c)) });
+    return c.json({ participant: await store.revokeToken(room(c), await agentHandle(c)) });
   });
 
   app.put("/api/participants/:handle/budget", async (c) => {
     const handle = Handle.parse(c.req.param("handle"));
     const { budgetTokens } = Budget.parse(await c.req.json());
-    return c.json({ participant: await store.setBudget(roomId, handle, budgetTokens) });
+    return c.json({ participant: await store.setBudget(room(c), handle, budgetTokens) });
   });
 
   app.get("/api/usage", async (c) => {
@@ -326,24 +358,26 @@ export function createApp(options: AppOptions): Hono<Env> {
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .parse(c.req.query("day"));
-    return c.json({ usage: await store.usage.listDay(roomId, day) });
+    return c.json({ usage: await store.usage.listDay(room(c), day) });
   });
 
   app.get("/api/threads/:seq", async (c) => {
-    const thread = await store.getThread(roomId, TaskId.parse(c.req.param("seq")));
+    const thread = await store.getThread(room(c), TaskId.parse(c.req.param("seq")));
     if (thread === null) throw new HubError("not_found", "No such message.");
     return c.json({ thread });
   });
 
   app.get("/api/tasks", async (c) => {
     const all = c.req.query("all") === "1";
-    return c.json({ tasks: await store.tasks.list(roomId, { all, limit: all ? 200 : undefined }) });
+    return c.json({
+      tasks: await store.tasks.list(room(c), { all, limit: all ? 200 : undefined }),
+    });
   });
 
   app.post("/api/tasks", async (c) => {
     const input = NewTask.parse(await c.req.json());
     const me = c.get("identity").participant.handle;
-    return c.json(await store.tasks.create(roomId, me, input), 201);
+    return c.json(await store.tasks.create(room(c), me, input), 201);
   });
 
   app.post("/api/tasks/:id", async (c) => {
@@ -357,40 +391,40 @@ export function createApp(options: AppOptions): Hono<Env> {
     const tasks = store.tasks;
     switch (op) {
       case "claim":
-        return c.json(await tasks.claim(roomId, me, id));
+        return c.json(await tasks.claim(room(c), me, id));
       case "update":
-        return c.json(await tasks.update(roomId, me, id, required(note, "a note")));
+        return c.json(await tasks.update(room(c), me, id, required(note, "a note")));
       case "block":
-        return c.json(await tasks.block(roomId, me, id, required(note, "a note")));
+        return c.json(await tasks.block(room(c), me, id, required(note, "a note")));
       case "release":
-        return c.json(await tasks.release(roomId, me, id, note));
+        return c.json(await tasks.release(room(c), me, id, note));
       case "handoff":
-        return c.json(await tasks.handoff(roomId, me, id, required(to, "`to`"), note));
+        return c.json(await tasks.handoff(room(c), me, id, required(to, "`to`"), note));
       case "done":
-        return c.json(await tasks.done(roomId, me, id, required(note, "a result")));
+        return c.json(await tasks.done(room(c), me, id, required(note, "a result")));
       case "cancel":
-        return c.json(await tasks.cancel(roomId, me, id, note));
+        return c.json(await tasks.cancel(room(c), me, id, note));
     }
   });
 
   app.get("/api/approvals", async (c) => {
     const all = c.req.query("all") === "1";
-    return c.json({ approvals: await store.approvals.list(roomId, { all }) });
+    return c.json({ approvals: await store.approvals.list(room(c), { all }) });
   });
 
   app.post("/api/approvals/:id", async (c) => {
     const id = TaskId.parse(c.req.param("id"));
     const { decision, note } = ApprovalDecision.parse(await c.req.json());
     const me = c.get("identity").participant.handle;
-    return c.json(await store.approvals.decide(roomId, me, id, decision, note));
+    return c.json(await store.approvals.decide(room(c), me, id, decision, note));
   });
 
   // The whole room as a download: JSON (re-openable in the UI for replay) or a Markdown
   // transcript. `no-store` because it can hold anything said in the room.
   app.get("/api/export", async (c) => {
     const format = z.enum(["json", "md"]).catch("json").parse(c.req.query("format"));
-    const data = await exportRoom(store, roomId, version);
-    const name = `bullpen-${roomId}-${data.exportedAt.slice(0, 10)}.${format}`;
+    const data = await exportRoom(store, room(c), version);
+    const name = `bullpen-${room(c)}-${data.exportedAt.slice(0, 10)}.${format}`;
     c.header("Content-Disposition", `attachment; filename="${name}"`);
     c.header("Cache-Control", "no-store");
     if (format === "md") {
@@ -407,40 +441,42 @@ export function createApp(options: AppOptions): Hono<Env> {
       limit: limit === undefined ? undefined : Number(limit),
     });
     const results = await store.search.search(
-      roomId,
+      room(c),
       parseQuery(q),
       max ?? LIMITS.searchDefaultLimit,
     );
     return c.json(results);
   });
 
-  app.get("/api/artifacts", async (c) => c.json({ artifacts: await store.artifacts.list(roomId) }));
+  app.get("/api/artifacts", async (c) =>
+    c.json({ artifacts: await store.artifacts.list(room(c)) }),
+  );
 
   app.post("/api/artifacts", async (c) => {
     const input = ArtifactInput.parse(await c.req.json());
     const me = c.get("identity").participant.handle;
-    return c.json({ artifact: await store.artifacts.put(roomId, me, input) }, 201);
+    return c.json({ artifact: await store.artifacts.put(room(c), me, input) }, 201);
   });
 
   app.get("/api/artifacts/:id", async (c) => {
-    const artifact = await store.artifacts.get(roomId, c.req.param("id"));
+    const artifact = await store.artifacts.get(room(c), c.req.param("id"));
     if (artifact === null) throw new HubError("not_found", "No such artifact.");
     return c.json({ artifact });
   });
 
-  app.get("/api/state", async (c) => c.json({ decisions: await store.decisions.list(roomId) }));
+  app.get("/api/state", async (c) => c.json({ decisions: await store.decisions.list(room(c)) }));
 
   app.put("/api/state/:key", async (c) => {
     const key = StateKey.parse(c.req.param("key"));
     const { value } = StateValue.parse(await c.req.json());
     const me = c.get("identity").participant.handle;
-    const { entry } = await store.decisions.set(roomId, me, key, value);
+    const { entry } = await store.decisions.set(room(c), me, key, value);
     return c.json({ entry });
   });
 
   app.delete("/api/state/:key", async (c) => {
     const key = StateKey.parse(c.req.param("key"));
-    await store.decisions.unset(roomId, c.get("identity").participant.handle, key);
+    await store.decisions.unset(room(c), c.get("identity").participant.handle, key);
     return c.body(null, 204);
   });
 
@@ -454,7 +490,7 @@ export function createApp(options: AppOptions): Hono<Env> {
       const queue: HubEvent[] = [];
       let wake: (() => void) | null = null;
       const unsubscribe = bus.subscribe((event) => {
-        if (roomOf(event) !== roomId) return;
+        if (roomOf(event) !== room(c)) return;
         queue.push(event);
         wake?.();
       });
@@ -479,7 +515,7 @@ export function createApp(options: AppOptions): Hono<Env> {
       };
 
       // Subscribed before replaying, so nothing posted during the replay is lost.
-      for (const message of await store.listMessagesAfter(roomId, after, SSE_REPLAY_LIMIT)) {
+      for (const message of await store.listMessagesAfter(room(c), after, SSE_REPLAY_LIMIT)) {
         await send({ type: "message.posted", message });
       }
 

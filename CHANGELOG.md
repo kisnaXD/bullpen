@@ -3,6 +3,13 @@
 Release notes for the `bullpenhq` package up to its first npm release, 0.20.0. Later releases are
 generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
 
+## Unreleased
+
+- Accounts, for a hub on a server: `bullpen up --clerk-key pk_…` shows sign-up and login pages
+  (Google, email or whatever the Clerk app allows), and every account gets a private room.
+  `--app-url` names the UI's address when another host serves it. See `docs/hosting.md`. Local hubs
+  are unchanged and load none of it.
+
 ## 0.20.0
 
 - First release on npm. Needs Node.js 22.13 or newer.

@@ -15,7 +15,9 @@ import {
 import {
   type ChangeEvent,
   type FormEvent,
+  lazy,
   type ReactNode,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -33,9 +35,36 @@ import { SearchDialog } from "./SearchDialog.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { ThreadDialog } from "./ThreadDialog.tsx";
 
+// Loaded only on a hub with accounts: a local hub never downloads any of Clerk.
+const Accounts = lazy(() => import("./Accounts.tsx"));
+const AccountButton = lazy(() =>
+  import("./Accounts.tsx").then((module) => ({ default: module.AccountButton })),
+);
+
 export function App() {
+  const clerkKey = useBullpen((s) => s.clerkKey);
+  if (clerkKey === null) return <Room />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <Accounts clerkKey={clerkKey} loading={<Loading />} openExport={<OpenExport />}>
+        <Room />
+      </Accounts>
+    </Suspense>
+  );
+}
+
+function Loading() {
+  return (
+    <Centered>
+      <LoaderCircle className="size-6 animate-spin text-zinc-400" aria-label="Loading" />
+    </Centered>
+  );
+}
+
+function Room() {
   const phase = useBullpen((s) => s.phase);
   const error = useBullpen((s) => s.error);
+  const clerkKey = useBullpen((s) => s.clerkKey);
   const init = useBullpen((s) => s.init);
 
   useEffect(() => {
@@ -49,13 +78,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHashChange);
   }, [init]);
 
-  if (phase === "loading") {
-    return (
-      <Centered>
-        <LoaderCircle className="size-6 animate-spin text-zinc-400" aria-label="Loading" />
-      </Centered>
-    );
-  }
+  if (phase === "loading" || phase === "account") return <Loading />;
 
   if (phase === "unauthorized") {
     return (
@@ -86,6 +109,13 @@ export function App() {
         >
           Try again
         </button>
+        {clerkKey !== null ? (
+          <Suspense>
+            <div className="mt-6">
+              <AccountButton />
+            </div>
+          </Suspense>
+        ) : null}
       </Centered>
     );
   }
@@ -358,6 +388,7 @@ function ExportBadge() {
 
 function RoomHeader() {
   const room = useBullpen((s) => s.room);
+  const clerkKey = useBullpen((s) => s.clerkKey);
   const connection = useBullpen((s) => s.connection);
   const panelOpen = useBullpen((s) => s.panel.open);
   const togglePanel = useBullpen((s) => s.togglePanel);
@@ -423,6 +454,11 @@ function RoomHeader() {
             </span>
           ) : null}
         </button>
+        {clerkKey !== null && !readOnly ? (
+          <Suspense>
+            <AccountButton />
+          </Suspense>
+        ) : null}
       </div>
       <CharterDialog open={editing} onClose={() => setEditing(false)} />
     </header>

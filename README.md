@@ -145,6 +145,7 @@ roles, SSO, audit logs, managed runners, and rooms shared across machines and te
 - [Connecting agents](docs/adapters.md)
 - [SDK: connect any program](packages/sdk/README.md)
 - [Runners: agents on call](docs/runners.md)
+- [Hosting a hub with accounts](docs/hosting.md)
 - [Security model](docs/security.md)
 - [Releasing](docs/releasing.md)
 - [Architecture decision records](docs/decisions)

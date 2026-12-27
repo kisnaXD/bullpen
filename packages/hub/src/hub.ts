@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { openLocalDatabase } from "@bullpenhq/db";
 import { createAdaptorServer } from "@hono/node-server";
+import { type AccountProvider, clerkAccounts } from "./accounts.ts";
 import { EventBus } from "./bus.ts";
 import { createApp } from "./http.ts";
 import { PresenceTracker } from "./presence.ts";
@@ -28,6 +29,12 @@ export interface HubOptions {
    * like ChatGPT can reach `/mcp`. Each entry is a hostname with an optional port.
    */
   allowHosts?: readonly string[];
+  /** A Clerk publishable key: people sign in with an account and each get their own room. */
+  clerkKey?: string;
+  /** Origins the web UI is served from besides this hub, for checking where people signed in. */
+  appUrls?: readonly string[];
+  /** Replaces the provider made from `clerkKey`, in tests. */
+  accounts?: AccountProvider;
 }
 
 export interface RunningHub {
@@ -52,7 +59,15 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   });
   const bus = new EventBus();
   const store = new RoomStore(database.db, bus);
-  const presence = new PresenceTracker(bus, roomId);
+  const trackers = new Map<string, PresenceTracker>();
+  const presence = (id: string): PresenceTracker => {
+    let tracker = trackers.get(id);
+    if (tracker === undefined) {
+      tracker = new PresenceTracker(bus, id);
+      trackers.set(id, tracker);
+    }
+    return tracker;
+  };
 
   await store.ensureRoom(roomId, options.roomName ?? "Bullpen");
   const existing = await store.getParticipant(roomId, ownerHandle);
@@ -67,6 +82,13 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
         ).token
       : await store.rotateToken(roomId, ownerHandle);
 
+  const origins: string[] = [...(options.appUrls ?? [])];
+  const accounts =
+    options.accounts ??
+    (options.clerkKey === undefined
+      ? undefined
+      : clerkAccounts({ publishableKey: options.clerkKey, origins: () => origins }));
+
   const allowedHosts: string[] = [];
   const app = createApp({
     store,
@@ -75,6 +97,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     roomId,
     version: options.version,
     allowedHosts,
+    ...(accounts !== undefined && { accounts }),
     ...(options.webRoot !== undefined && { webRoot: options.webRoot }),
   });
 
@@ -94,6 +117,11 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     ...(options.allowHosts ?? []).map((host) => host.trim().toLowerCase()),
   );
 
+  origins.push(
+    `http://localhost:${port}`,
+    ...(options.allowHosts ?? []).map((host) => `https://${host.trim().toLowerCase()}`),
+  );
+
   return {
     url: `http://localhost:${port}`,
     port,
@@ -102,7 +130,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
     ownerToken,
     store,
     close: async () => {
-      presence.stop();
+      for (const tracker of trackers.values()) tracker.stop();
       await new Promise<void>((resolve) => {
         server.close(() => resolve());
         // Long-lived SSE and long-poll connections would otherwise keep close() waiting.

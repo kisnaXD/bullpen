@@ -46,6 +46,20 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
 - Request bodies are capped at 256 KB, and every input is validated against the protocol
   schemas.
 
+## Accounts
+
+A hub started with `--clerk-key` lets people sign in with a Clerk account (see
+[hosting.md](hosting.md)).
+
+- Each account gets one room. The hub takes the room from the caller's verified identity, never
+  from the request, so there is no room name to guess or change.
+- Session tokens are checked on every request: signature against the Clerk instance's public keys,
+  issuer, expiry, and that they were issued to one of the hub's own sites. The hub holds no Clerk
+  secret.
+- An agent belongs to the room of the account that added it. Its token works nowhere else.
+- One account can make at most 600 requests a minute, its agents included. Storage isn't capped.
+- The person running the server can read every room's data.
+
 ## Runners
 
 `bullpen run` starts agent CLIs on your machine, with your permissions. The hub only tells a

@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
-const TOKEN_PREFIX = "bp_";
+/** Tells the hub's own tokens from the session tokens of an account provider. */
+export const TOKEN_PREFIX = "bp_";
 
 /** A new bearer token: `bp_` followed by 32 random bytes, base64url-encoded. */
 export function generateToken(): string {
@@ -15,7 +16,5 @@ export function hashToken(token: string): string {
 /** Extracts the token from an `Authorization: Bearer …` header. */
 export function readBearer(header: string | undefined): string | null {
   if (header === undefined) return null;
-  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-  const token = match?.[1];
-  return token?.startsWith(TOKEN_PREFIX) ? token : null;
+  return /^Bearer\s+(\S+)$/i.exec(header.trim())?.[1] ?? null;
 }

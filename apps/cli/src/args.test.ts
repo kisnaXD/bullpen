@@ -17,6 +17,8 @@ describe("parseCommand", () => {
       backup: true,
       uiUrl: undefined,
       allowHosts: [],
+      clerkKey: undefined,
+      appUrls: [],
     });
   });
 
@@ -29,6 +31,15 @@ describe("parseCommand", () => {
       open: false,
       backup: false,
     });
+  });
+
+  it("takes a Clerk key and where the UI is served", () => {
+    const key = `pk_test_${Buffer.from("quick-fox-1.clerk.accounts.dev$").toString("base64")}`;
+    expect(
+      parseCommand(["up", "--clerk-key", key, "--app-url", "https://chat.example/x"]),
+    ).toMatchObject({ clerkKey: key, appUrls: ["https://chat.example"] });
+    expect(() => parseCommand(["up", "--clerk-key", "sk_test_secret"])).toThrow(/publishable/);
+    expect(() => parseCommand(["up", "--app-url", "https://chat.example"])).toThrow(/--clerk-key/);
   });
 
   it("collects repeated --allow-host values", () => {

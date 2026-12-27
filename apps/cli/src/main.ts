@@ -74,6 +74,8 @@ async function main(argv: readonly string[]): Promise<number> {
     ...(command.port !== undefined && { port: command.port }),
     ...(command.handle !== undefined && { ownerHandle: command.handle }),
     allowHosts: command.allowHosts,
+    ...(command.clerkKey !== undefined && { clerkKey: command.clerkKey }),
+    appUrls: command.appUrls,
     ...(existsSync(bundledWeb) && command.uiUrl === undefined && { webRoot: bundledWeb }),
     ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
   });
@@ -97,6 +99,8 @@ async function main(argv: readonly string[]): Promise<number> {
     backups = scheduleBackups({
       dataDir,
       read: () => exportRoom(hub.store, hub.roomId, pkg.version),
+      accounts: async () => (await hub.store.listRoomIds()).filter((id) => id !== hub.roomId),
+      readAccount: (id) => exportRoom(hub.store, id, pkg.version),
       onError: (error) =>
         process.stderr.write(
           `bullpen: backup failed: ${error instanceof Error ? error.message : String(error)}\n`,

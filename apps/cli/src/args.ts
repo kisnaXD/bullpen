@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { clerkDomain } from "@bullpenhq/hub";
 import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
 import { type AgentCommand, findPreset, PRESETS, PROMPT_PLACEHOLDER } from "@bullpenhq/runner";
 
@@ -24,6 +25,10 @@ Options for "up"
   --no-backup         Do not keep daily backups of the room beside its data
   --allow-host <host> Also answer to this Host header, e.g. a tunnel's hostname so a
                       cloud agent such as ChatGPT can reach /mcp. Repeatable.
+
+Options for "up" on a server, for people to sign in with accounts
+  --clerk-key <key>   Clerk publishable key. Each account gets its own private room.
+  --app-url <url>     Where the web UI is served, if not by this hub. Repeatable.
 
 Options for "open", "status", "export", "import" and "doctor"
   --data-dir <path>   The room's data, as given to "up" (default ~/.bullpen/data)
@@ -68,6 +73,8 @@ export type Command =
       /** Development only: the UI is served by Vite at this URL instead of by the hub. */
       uiUrl: string | undefined;
       allowHosts: string[];
+      clerkKey: string | undefined;
+      appUrls: string[];
     }
   | { kind: "open"; dataDir: string | undefined; print: boolean }
   | { kind: "status"; dataDir: string | undefined }
@@ -127,6 +134,8 @@ export function parseCommand(
       "no-backup": { type: "boolean" },
       "ui-url": { type: "string" },
       "allow-host": { type: "string", multiple: true },
+      "clerk-key": { type: "string" },
+      "app-url": { type: "string", multiple: true },
       agent: { type: "string" },
       url: { type: "string" },
       token: { type: "string" },
@@ -203,6 +212,20 @@ export function parseCommand(
     }
   }
 
+  const clerkKey = values["clerk-key"];
+  if (clerkKey !== undefined && clerkDomain(clerkKey) === null) {
+    throw new UsageError("--clerk-key takes a Clerk publishable key: pk_test_… or pk_live_….");
+  }
+  const appUrls = (values["app-url"] ?? []).map((url) => {
+    if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
+      throw new UsageError(`--app-url must be an http(s) URL, got "${url}".`);
+    }
+    return new URL(url).origin;
+  });
+  if (appUrls.length > 0 && clerkKey === undefined) {
+    throw new UsageError("--app-url is for --clerk-key.");
+  }
+
   return {
     kind: "up",
     port,
@@ -213,6 +236,8 @@ export function parseCommand(
     backup: !values["no-backup"],
     uiUrl: values["ui-url"],
     allowHosts,
+    clerkKey,
+    appUrls,
   };
 }
 

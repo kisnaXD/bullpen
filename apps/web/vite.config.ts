@@ -25,6 +25,8 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            // Only pages with accounts load it. After React, which a group would pull in.
+            { name: "accounts", test: /node_modules[\\/]@clerk[\\/]/ },
             { name: "vendor", test: /node_modules/ },
           ],
         },

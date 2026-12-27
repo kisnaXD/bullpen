@@ -12,16 +12,19 @@ import type {
 import { create } from "zustand";
 import {
   type Api,
+  type Credential,
   captureToken,
   createApi,
   forgetToken,
+  loadClerkKey,
   type RoomSnapshot,
   UnauthorizedError,
 } from "./lib/api.ts";
 import { Attention, alertFor } from "./lib/attention.ts";
 import { asRoomExport, createFileApi } from "./lib/fileApi.ts";
 
-type Phase = "loading" | "unauthorized" | "error" | "ready";
+/** `account`: waiting for someone to sign in with an account. */
+type Phase = "loading" | "unauthorized" | "account" | "error" | "ready";
 
 export type ReplaySpeed = 1 | 5 | 20;
 
@@ -74,7 +77,13 @@ interface State {
   searchOpen: boolean;
   /** A message to scroll to and highlight; `at` makes jumping to the same one twice work. */
   focus: { seq: number; at: number } | null;
+  /** Set when people sign in to this hub with accounts instead of the owner link. */
+  clerkKey: string | null;
   init: () => Promise<void>;
+  /** Opens the signed-in account's room; `credential` returns its current session token. */
+  enterAccount: (credential: Credential) => Promise<void>;
+  /** Closes the room and drops everything loaded from it, when an account signs out. */
+  leaveAccount: () => void;
   /** Opens an export file in place of a live room. Throws when the file is not one. */
   openExport: (file: File) => Promise<void>;
   /** Loads the messages before the oldest one loaded. Failures end up in `history.error`. */
@@ -101,6 +110,9 @@ interface State {
 export const useReadOnly = (): boolean => useBullpen((s) => s.source === "file");
 
 let stopEvents: (() => void) | null = null;
+
+/** How the signed-in account proves itself, while there is one. */
+let account: Credential | null = null;
 
 /** Messages per request when loading the whole history for a replay (the hub's maximum). */
 const REPLAY_PAGE = 500;
@@ -144,15 +156,39 @@ export const useBullpen = create<State>()((set, get) => ({
   threadOpen: null,
   searchOpen: false,
   focus: null,
+  clerkKey: null,
 
   init: async () => {
     const token = captureToken();
     if (token === null) {
-      set({ phase: "unauthorized" });
+      if (account !== null) return get().enterAccount(account);
+      try {
+        const clerkKey = await loadClerkKey();
+        // Someone signed in meanwhile; their room is loading or loaded.
+        if (account !== null) return;
+        set({ clerkKey, phase: clerkKey === null ? "unauthorized" : "account" });
+      } catch (cause) {
+        set({ phase: "error", error: cause instanceof Error ? cause.message : String(cause) });
+      }
       return;
     }
     set({ source: "hub", exportedAt: null, replay: null });
     await load(createApi(token), token);
+  },
+
+  enterAccount: async (credential) => {
+    account = credential;
+    set({ phase: "loading", source: "hub", exportedAt: null, replay: null });
+    await load(createApi(credential), null);
+  },
+
+  leaveAccount: () => {
+    account = null;
+    generation += 1;
+    stopEvents?.();
+    stopEvents = null;
+    const { clerkKey } = get();
+    set({ ...useBullpen.getInitialState(), clerkKey, phase: "account" });
   },
 
   openExport: async (file) => {
@@ -307,10 +343,15 @@ async function load(api: Api, token: string | null): Promise<void> {
   // token as refused and sign you out of the new one.
   stopEvents?.();
   stopEvents = null;
-  const signOut = () => {
+  const signOut = async () => {
     if (stale()) return;
-    if (token !== null) forgetToken(token);
-    set({ phase: "unauthorized" });
+    if (token === null) {
+      set({ phase: "error", error: "The hub didn't accept your sign-in. Sign out and in again." });
+      return;
+    }
+    forgetToken(token);
+    // On a hub with accounts, an old owner link gives way to the sign-in page.
+    await get().init();
   };
   try {
     const [snapshot, messages] = await Promise.all([api.room(), api.recentMessages()]);
@@ -334,7 +375,7 @@ async function load(api: Api, token: string | null): Promise<void> {
   } catch (error) {
     if (stale()) return;
     if (error instanceof UnauthorizedError) {
-      signOut();
+      await signOut();
     } else {
       set({ phase: "error", error: error instanceof Error ? error.message : String(error) });
     }
@@ -354,7 +395,7 @@ async function load(api: Api, token: string | null): Promise<void> {
     onStatus: (connection) => {
       if (!stale()) set({ connection });
     },
-    onUnauthorized: signOut,
+    onUnauthorized: () => void signOut(),
   });
 }
 

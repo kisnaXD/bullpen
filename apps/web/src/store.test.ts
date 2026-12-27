@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { type Api, UnauthorizedError } from "./lib/api.ts";
+import { type Api, type Credential, UnauthorizedError } from "./lib/api.ts";
 import { useBullpen } from "./store.ts";
 import {
   approval,
@@ -13,9 +13,15 @@ import {
 /** Which fake hub answers each token, standing in for `createApi`. */
 const hubs = new Map<string, FakeHub>();
 
+/** What the hub says about signing in: a Clerk key, or null for the owner link. */
+let clerkKey: string | null = null;
+
 vi.mock("./lib/api.ts", async (actual) => ({
   ...(await actual<typeof import("./lib/api.ts")>()),
-  createApi: (token: string): Api => {
+  loadClerkKey: () => Promise.resolve(clerkKey),
+  createApi: (credential: Credential): Api => {
+    // Accounts sign in with a function; their hub is registered under its name.
+    const token = typeof credential === "string" ? credential : credential.name;
     const hub = hubs.get(token);
     if (hub === undefined) throw new Error(`No fake hub for ${token}.`);
     return hub.api;
@@ -33,6 +39,8 @@ async function openWith(token: string, hub: FakeHub): Promise<void> {
 
 beforeEach(() => {
   hubs.clear();
+  clerkKey = null;
+  useBullpen.getState().leaveAccount();
   useBullpen.setState(initial, true);
   history.replaceState(null, "", "/");
 });
@@ -90,6 +98,54 @@ describe("signing in", () => {
     finishSlow(snapshot({ version: "old" }));
     await first;
     expect(useBullpen.getState().version).toBe("new");
+  });
+});
+
+describe("signing in with an account", () => {
+  const ada = () => Promise.resolve("session");
+  const bob = () => Promise.resolve("session");
+
+  it("asks for an account when the hub has them", async () => {
+    clerkKey = "pk_test_x";
+    await useBullpen.getState().init();
+    expect(useBullpen.getState()).toMatchObject({ phase: "account", clerkKey: "pk_test_x" });
+  });
+
+  it("gives way to the sign-in page when an old owner link is refused", async () => {
+    clerkKey = "pk_test_x";
+    await openWith("bp_old", fakeHub({ room: () => Promise.reject(new UnauthorizedError()) }));
+    expect(useBullpen.getState().phase).toBe("account");
+  });
+
+  it("opens the room, even while the page is still asking how to sign in", async () => {
+    clerkKey = "pk_test_x";
+    hubs.set("ada", fakeHub({ messages: [message(1)] }));
+    const asking = useBullpen.getState().init();
+    await useBullpen.getState().enterAccount(ada);
+    await asking;
+    expect(useBullpen.getState().phase).toBe("ready");
+  });
+
+  it("drops one account's room before showing another's", async () => {
+    clerkKey = "pk_test_x";
+    await useBullpen.getState().init();
+    const first = fakeHub({ messages: [message(1), message(2)] });
+    hubs.set("ada", first);
+    hubs.set("bob", fakeHub());
+    await useBullpen.getState().enterAccount(ada);
+    expect(useBullpen.getState().messages).toHaveLength(2);
+
+    useBullpen.getState().leaveAccount();
+    expect(first.stopped()).toBe(1);
+    expect(useBullpen.getState()).toMatchObject({
+      phase: "account",
+      api: null,
+      messages: [],
+      participants: [],
+      clerkKey: "pk_test_x",
+    });
+    await useBullpen.getState().enterAccount(bob);
+    expect(useBullpen.getState()).toMatchObject({ phase: "ready", messages: [] });
   });
 });
 

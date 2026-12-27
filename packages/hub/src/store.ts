@@ -26,6 +26,8 @@ import { UsageStore } from "./usage.ts";
 const { messages, participants, rooms } = schema;
 
 /** How many messages one inbox read examines at most before it stops scanning. */
+/** The handle of the person whose account a room belongs to. */
+const ACCOUNT_OWNER = "owner";
 const INBOX_SCAN_LIMIT = 500;
 
 export interface Room {
@@ -230,6 +232,32 @@ export class RoomStore {
       .from(participants)
       .where(eq(participants.tokenHash, hashToken(token)));
     return row === undefined ? null : { roomId: row.roomId, participant: toParticipant(row) };
+  }
+
+  /** The owner of an account's room. The room is created the first time the account signs in. */
+  async accountOwner(account: string): Promise<Identity> {
+    const owner = await this.getParticipant(account, ACCOUNT_OWNER);
+    if (owner !== null) return { roomId: account, participant: owner };
+    await this.ensureRoom(account, "Bullpen");
+    try {
+      // Its bearer token is dropped: people with an account sign in with that instead.
+      const { participant } = await this.addParticipant(account, {
+        handle: ACCOUNT_OWNER,
+        displayName: "You",
+        kind: "human",
+      });
+      return { roomId: account, participant };
+    } catch (error) {
+      // The page's first requests arrive together; another one just created it.
+      const created = await this.getParticipant(account, ACCOUNT_OWNER);
+      if (created === null) throw error;
+      return { roomId: account, participant: created };
+    }
+  }
+
+  async listRoomIds(): Promise<string[]> {
+    const rows = await this.db.select({ id: rooms.id }).from(rooms).orderBy(asc(rooms.createdAt));
+    return rows.map((row) => row.id);
   }
 
   async post(roomId: string, author: string, input: PostInput): Promise<Message> {

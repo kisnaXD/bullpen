@@ -21,6 +21,11 @@ export function backupsDir(dataDir: string): string {
   return `${dataDir}-backups`;
 }
 
+/** Stands in for a data directory, so an account's backups land in `…-backups/accounts/<id>-backups`. */
+function accountDir(dataDir: string, id: string): string {
+  return join(backupsDir(dataDir), "accounts", id);
+}
+
 /** The newest daily backup's path, or null. */
 export function latestBackup(dataDir: string): string | null {
   const name = dailyBackups(dataDir).at(-1);
@@ -67,6 +72,9 @@ export interface BackupSchedule {
 export function scheduleBackups(options: {
   dataDir: string;
   read: () => Promise<RoomExport>;
+  /** Rooms of people's accounts, on a hub that has them, each backed up in its own folder. */
+  accounts?: () => Promise<string[]>;
+  readAccount?: (id: string) => Promise<RoomExport>;
   onError: (error: unknown) => void;
   intervalMs?: number;
 }): BackupSchedule {
@@ -76,6 +84,11 @@ export function scheduleBackups(options: {
     queue = queue
       .then(async () => {
         writeBackup(options.dataDir, await options.read());
+        const { accounts, readAccount } = options;
+        if (accounts === undefined || readAccount === undefined) return;
+        for (const id of await accounts()) {
+          writeBackup(accountDir(options.dataDir, id), await readAccount(id));
+        }
       })
       .catch(options.onError);
     return queue;

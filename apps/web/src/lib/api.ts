@@ -18,7 +18,7 @@ const TOKEN_KEY = "bullpen.token";
 
 export class UnauthorizedError extends Error {
   constructor() {
-    super("The owner token is missing or no longer valid.");
+    super("You are signed out.");
     this.name = "UnauthorizedError";
   }
 }
@@ -74,12 +74,29 @@ export type TaskAction =
   | { op: "update" | "block" | "done"; note: string }
   | { op: "handoff"; to: string; note?: string };
 
-export function createApi(token: string) {
+/** The owner token, or a way to get an account's current session token (they last a minute). */
+export type Credential = string | (() => Promise<string | null>);
+
+async function bearer(credential: Credential): Promise<string> {
+  const token = typeof credential === "string" ? credential : await credential();
+  if (token === null) throw new UnauthorizedError();
+  return `Bearer ${token}`;
+}
+
+/** The hub's Clerk key when people sign in to it with accounts, or null for the owner link. */
+export async function loadClerkKey(): Promise<string | null> {
+  const response = await fetch("/api/config");
+  if (!response.ok) return null;
+  const config = (await response.json().catch(() => null)) as { clerkKey?: string | null } | null;
+  return config?.clerkKey ?? null;
+}
+
+export function createApi(credential: Credential) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(path, {
       ...init,
       headers: {
-        authorization: `Bearer ${token}`,
+        authorization: await bearer(credential),
         ...(init.body !== undefined && { "content-type": "application/json" }),
         ...init.headers,
       },
@@ -170,7 +187,7 @@ export function createApi(token: string) {
     /** Downloads the room as JSON or a Markdown transcript, named by the hub. */
     download: async (format: "json" | "md") => {
       const response = await fetch(`/api/export?format=${format}`, {
-        headers: { authorization: `Bearer ${token}` },
+        headers: { authorization: await bearer(credential) },
       });
       if (response.status === 401) throw new UnauthorizedError();
       if (!response.ok) throw new Error(`Export failed (${response.status}).`);
@@ -179,7 +196,7 @@ export function createApi(token: string) {
         `bullpen-export.${format}`;
       saveBlob(await response.blob(), name);
     },
-    events: (options: EventStreamOptions) => streamEvents(token, options),
+    events: (options: EventStreamOptions) => streamEvents(credential, options),
   };
 }
 
@@ -207,7 +224,7 @@ export interface EventStreamOptions {
  * Consumes the hub's Server-Sent Events stream. Uses fetch instead of EventSource because
  * EventSource cannot send an Authorization header. Reconnects with capped backoff.
  */
-function streamEvents(token: string, options: EventStreamOptions): () => void {
+function streamEvents(credential: Credential, options: EventStreamOptions): () => void {
   const controller = new AbortController();
   let attempt = 0;
 
@@ -216,7 +233,7 @@ function streamEvents(token: string, options: EventStreamOptions): () => void {
       try {
         const response = await fetch("/api/events", {
           headers: {
-            authorization: `Bearer ${token}`,
+            authorization: await bearer(credential),
             "last-event-id": String(options.lastSeq()),
           },
           signal: controller.signal,
@@ -229,8 +246,12 @@ function streamEvents(token: string, options: EventStreamOptions): () => void {
         attempt = 0;
         options.onStatus("live");
         await readEvents(response.body, options.onEvent);
-      } catch {
+      } catch (error) {
         if (controller.signal.aborted) return;
+        if (error instanceof UnauthorizedError) {
+          options.onUnauthorized();
+          return;
+        }
       }
       options.onStatus("reconnecting");
       const delay = Math.min(10_000, 500 * 2 ** attempt++);
