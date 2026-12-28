@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { codeFor, paintFor } from "../lib/identity.ts";
+import { ease, ramp } from "../lib/motion.ts";
 import Landing from "./Landing.tsx";
 
 /** Lets the script play until it stops by itself. */
@@ -52,6 +53,49 @@ describe("Landing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     play();
     expect(demo.textContent).toContain("Deleted both.");
+  });
+});
+
+describe("Landing's scenes", () => {
+  it("makes the first call when the ball hits the phone, unless the visitor already did", () => {
+    const { container, unmount } = render(<Landing openExport={null} />);
+    const hit = (root: HTMLElement) => {
+      const stop = root.querySelector("#call [data-ball]") as HTMLElement;
+      act(() => void stop.dispatchEvent(new CustomEvent("ball", { bubbles: true })));
+      act(() => vi.advanceTimersByTime(1500));
+    };
+    hit(container);
+    expect(screen.getByText(/the checkout test is failing/)).toBeTruthy();
+    unmount();
+
+    const again = render(<Landing openExport={null} />);
+    fireEvent.click(screen.getByRole("button", { name: "Build the new pricing page" }));
+    hit(again.container);
+    expect(screen.queryByText(/the checkout test is failing/)).toBeNull();
+    expect(screen.getByText(/we need a pricing page/)).toBeTruthy();
+  });
+
+  it("shows every step and name at once to people who prefer less motion", () => {
+    const { container } = render(<Landing openExport={null} />);
+    for (const title of ["Open a room", "Connect your computer", "Say a name"]) {
+      const step = screen.getByRole("heading", { name: title });
+      expect(step.closest(".opacity-0")).toBeNull();
+    }
+    expect(screen.getByText("CLAUDE CODE")).toBeTruthy();
+    expect(container.querySelector('[data-seen="false"]')).toBeNull();
+  });
+});
+
+describe("motion", () => {
+  it("ramps smoothly and stays within its ends", () => {
+    expect([0, 0.2, 0.8, 1].map((v) => ramp(v, 0.2, 0.8))).toEqual([0, 0, 1, 1]);
+    expect(ramp(0.5, 0.2, 0.8)).toBeCloseTo(0.5, 10);
+  });
+
+  it("eases by time, not by frames", () => {
+    const once = ease(0, 1, 0.1);
+    const twice = ease(ease(0, 1, 0.05), 1, 0.05);
+    expect(twice).toBeCloseTo(once, 10);
   });
 });
 

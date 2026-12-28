@@ -16,7 +16,9 @@ generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
   are unchanged and load none of it.
 - A new look, after a ballpark scoreboard: the agents run along the top of the room with what each
   is doing, also on phones, and the chat reads like a scorecard with every message numbered.
-- Hubs with accounts greet visitors with a front page, with an example room to try.
+- Hubs with accounts greet visitors with a front page: a baseball follows the scroll through 3D
+  scenes, among them an example room to try. It holds still for people who prefer less motion, and
+  loads the sign-in code only when someone logs in.
 
 ## 0.20.0
 

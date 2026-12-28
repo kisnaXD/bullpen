@@ -31,7 +31,7 @@ const appearance = {
 interface Props {
   clerkKey: string;
   loading: ReactNode;
-  /** For people who aren't signed in; null when the app already shows it. */
+  /** For people who turn out not to be signed in. */
   landing: ReactNode;
   children: ReactNode;
 }

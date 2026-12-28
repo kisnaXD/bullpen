@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { Avatar } from "./Avatar.tsx";
+import { BallStop } from "./Ball.tsx";
 import { type Bases, Diamond } from "./Diamond.tsx";
+import { Thick, Tilt } from "./Stagecraft.tsx";
 
 type Who = "you" | "claude" | "codex" | "cursor";
 
@@ -186,71 +188,105 @@ export function CallDemo() {
   const bases: Record<Agent, Bases> = { claude: 0, codex: 0, cursor: 0 };
   for (const play of plays.slice(0, shown)) Object.assign(bases, play.bases);
 
+  // The ball hits the phone: it rings, and the first call starts if nobody has made one.
+  const stage = useRef<HTMLDivElement>(null);
+  const [hit, setHit] = useState(false);
+  useEffect(() => {
+    const element = stage.current;
+    if (element === null || call !== null) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onBall = () => {
+      setHit(true);
+      timer = setTimeout(() => {
+        setCall(0);
+        setPlays(CALLS[0]?.plays ?? []);
+        setShown(1);
+      }, 1400);
+    };
+    element.addEventListener("ball", onBall, { once: true });
+    return () => {
+      element.removeEventListener("ball", onBall);
+      clearTimeout(timer);
+    };
+  }, [call]);
+
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[20rem_1fr] lg:gap-16">
-      <Phone call={call} over={over} onPick={pickUp} />
+    <div ref={stage} className="grid items-start gap-14 lg:grid-cols-[20rem_1fr] lg:gap-20">
+      <Phone call={call} over={over} hit={hit} onPick={pickUp} />
 
-      <div
-        ref={board}
-        className="min-w-0 scroll-mt-4 border-2 border-turf-900 bg-paper text-turf-950 [--muted:#547060] [--rule:#d5e1d3]"
-      >
-        <div className="grid grid-cols-3 border-turf-900 border-b-2">
-          {AGENTS.map((agent) => (
-            <div
-              key={agent}
-              className="flex flex-col items-center gap-1 border-turf-900/25 border-l px-2 py-3 first:border-l-0 sm:flex-row sm:gap-3 sm:px-4"
-            >
-              <Diamond
-                bases={bases[agent]}
-                className={cn("size-9", bases[agent] === 4 ? "text-clay" : "text-turf-900")}
-              />
-              <span className="text-center font-board text-xl uppercase leading-none sm:text-left sm:text-2xl">
-                {CAST[agent].displayName}
-                <span className="mt-0.5 block font-medium font-sans text-muted text-xs normal-case">
-                  {["On call", "Asked", "Working", "Finishing", "Done"][bases[agent]]}
+      <Tilt className="relative z-20 min-w-0" rest={[0, -3]} from={[48, -14]} follow={4}>
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-[#cfd8c8]"
+          style={{ transform: "translate3d(10px, 10px, -24px) rotateZ(0.8deg)" }}
+        />
+        <span
+          aria-hidden
+          className="absolute inset-0 bg-[#e2e8dc]"
+          style={{ transform: "translate3d(5px, 5px, -12px) rotateZ(-0.5deg)" }}
+        />
+        <div
+          ref={board}
+          className="relative min-w-0 scroll-mt-4 bg-paper text-turf-950 [--muted:#547060] [--rule:#d5e1d3]"
+        >
+          <div className="grid grid-cols-3 border-turf-900 border-b-2">
+            {AGENTS.map((agent) => (
+              <div
+                key={agent}
+                className="flex flex-col items-center gap-1 border-turf-900/25 border-l px-2 py-3 first:border-l-0 sm:flex-row sm:gap-3 sm:px-4"
+              >
+                <Diamond
+                  bases={bases[agent]}
+                  className={cn("size-9", bases[agent] === 4 ? "text-clay" : "text-turf-900")}
+                />
+                <span className="text-center font-board text-xl uppercase leading-none sm:text-left sm:text-2xl">
+                  {CAST[agent].displayName}
+                  <span className="mt-0.5 block font-medium font-sans text-muted text-xs normal-case">
+                    {["On call", "Asked", "Working", "Finishing", "Done"][bases[agent]]}
+                  </span>
                 </span>
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <ol ref={log} aria-live="polite" className="h-[27rem] overflow-y-auto">
-          {call === null ? (
-            <li className="flex h-full flex-col items-center justify-center px-8 text-center">
-              <p className="font-board text-4xl uppercase leading-none">Nobody has called yet</p>
-              <p className="mt-3 max-w-xs text-muted">
-                Pick a request on the phone and watch the agents take it from there.
-              </p>
-            </li>
-          ) : null}
-          {plays.slice(0, shown).map((play, i) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: plays are only ever added.
-              key={`${call}-${i}`}
-              className="flex animate-play border-[var(--rule)] border-b"
-            >
-              <span className="flex w-12 shrink-0 justify-center border-clay/40 border-r pt-4 font-board text-2xl text-turf-400 leading-none">
-                {i + 1}
-              </span>
-              <div className="flex min-w-0 flex-1 gap-3 px-4 py-3.5">
-                <Avatar participant={CAST[play.who]} />
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm">{CAST[play.who].displayName}</p>
-                  <p className="mt-0.5 leading-snug">{withCode(play.text)}</p>
-                  {play.ask !== undefined ? (
-                    <Ask answered={answered} who={CAST[play.who].displayName} onAnswer={answer} />
-                  ) : null}
-                </div>
               </div>
-            </li>
-          ))}
-          {over ? (
-            <li className="animate-play px-4 py-4 text-center text-muted text-sm">
-              End of the call. Pick another one on the phone.
-            </li>
-          ) : null}
-        </ol>
-      </div>
+            ))}
+          </div>
+
+          <ol ref={log} aria-live="polite" className="h-[27rem] overflow-y-auto">
+            {call === null ? (
+              <li className="flex h-full flex-col items-center justify-center px-8 text-center">
+                <p className="font-board text-4xl uppercase leading-none">Nobody has called yet</p>
+                <p className="mt-3 max-w-xs text-muted">
+                  Pick a request on the phone and watch the agents take it from there.
+                </p>
+              </li>
+            ) : null}
+            {plays.slice(0, shown).map((play, i) => (
+              <li
+                // biome-ignore lint/suspicious/noArrayIndexKey: plays are only ever added.
+                key={`${call}-${i}`}
+                className="flex animate-play border-[var(--rule)] border-b"
+              >
+                <span className="flex w-12 shrink-0 justify-center border-clay/40 border-r pt-4 font-board text-2xl text-turf-400 leading-none">
+                  {i + 1}
+                </span>
+                <div className="flex min-w-0 flex-1 gap-3 px-4 py-3.5">
+                  <Avatar participant={CAST[play.who]} />
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm">{CAST[play.who].displayName}</p>
+                    <p className="mt-0.5 leading-snug">{withCode(play.text)}</p>
+                    {play.ask !== undefined ? (
+                      <Ask answered={answered} who={CAST[play.who].displayName} onAnswer={answer} />
+                    ) : null}
+                  </div>
+                </div>
+              </li>
+            ))}
+            {over ? (
+              <li className="animate-play px-4 py-4 text-center text-muted text-sm">
+                End of the call. Pick another one on the phone.
+              </li>
+            ) : null}
+          </ol>
+        </div>
+      </Tilt>
     </div>
   );
 }
@@ -288,77 +324,112 @@ function Ask(props: {
   );
 }
 
-function Phone(props: { call: number | null; over: boolean; onPick: (index: number) => void }) {
-  const { call, over, onPick } = props;
+function Phone(props: {
+  call: number | null;
+  over: boolean;
+  hit: boolean;
+  onPick: (index: number) => void;
+}) {
+  const { call, over, hit, onPick } = props;
   const busy = call !== null && !over;
   return (
-    <div className="mx-auto w-full max-w-80 lg:sticky lg:top-8">
-      <div className="relative rounded-[1.75rem] bg-clay px-5 pt-36 pb-6 shadow-[inset_0_3px_0_#e58056,inset_0_-8px_0_#8f3315,0_18px_30px_-12px_rgb(0_0_0/0.55)]">
-        <div className="absolute inset-x-5 top-6 h-24 rounded-xl bg-[#8f3315] shadow-[inset_0_4px_8px_rgb(0_0_0/0.45)]" />
-        <Handset
-          className={cn(
-            "absolute inset-x-1 top-5 transition-transform duration-500 ease-out",
-            busy ? "-translate-y-14 -rotate-[14deg]" : call === null && "animate-ring",
-          )}
-        />
-        <svg viewBox="0 0 40 200" className="absolute top-28 -left-7 h-52 w-10" aria-hidden>
-          <title>Cord</title>
+    <div className="relative mx-auto w-full max-w-80 lg:sticky lg:top-24">
+      <BallStop at={0.42} arc={0.3} near={0.9} className="absolute top-10 left-1/2 -ml-8 w-16" />
+      <Tilt rest={[7, 24]} from={[30, -50]} follow={16} className="relative z-20">
+        <Thick depth={64} layers={12} className="rounded-[1.75rem] bg-[#8a3115]" />
+        <svg
+          viewBox="0 0 40 200"
+          className="absolute top-28 -left-8 h-56 w-11"
+          style={{ transform: "translateZ(-26px)" }}
+          aria-hidden
+        >
           <path
             d="M34 4C4 10 4 22 22 24S36 36 18 38 6 50 22 52 36 64 18 66 6 78 22 80 36 92 18 94 6 106 22 108 36 120 18 122 6 134 22 136 36 150 34 190"
             fill="none"
-            stroke="#5e210d"
+            stroke="#d95f38"
             strokeWidth="5"
             strokeLinecap="round"
           />
         </svg>
+        <div className="solid rounded-[1.75rem] bg-clay bg-[linear-gradient(150deg,rgb(255_255_255/0.16),transparent_45%)] px-5 pt-36 pb-6 shadow-[inset_0_2px_0_#e58056]">
+          <div className="absolute inset-x-5 top-6 h-24 rounded-xl bg-[#7d2b12] shadow-[inset_0_6px_12px_rgb(0_0_0/0.55)]" />
+          <div
+            className={cn(
+              "solid absolute inset-x-1 top-5 h-[5.9rem] transition-transform duration-700 ease-[cubic-bezier(0.2,1.3,0.4,1)]",
+            )}
+            style={{
+              position: "absolute",
+              transform: busy
+                ? "translate3d(26px, -74px, 120px) rotateZ(-16deg) rotateY(-24deg) rotateX(-18deg)"
+                : "translateZ(16px)",
+            }}
+          >
+            <div className={cn("solid size-full", hit && call === null && "animate-ring")}>
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((layer) => (
+                <Handset key={layer} front={layer === 7} lift={layer * 4} />
+              ))}
+            </div>
+          </div>
 
-        <p className="mb-3 font-board text-3xl text-chalk uppercase leading-none">
-          Call the bullpen
-        </p>
-        <ul className="space-y-2.5">
-          {CALLS.map(({ label }, i) => (
-            <li key={label}>
-              <button
-                type="button"
-                onClick={() => onPick(i)}
-                aria-pressed={call === i}
-                className="flex w-full items-center gap-3 rounded-md bg-chalk px-3 py-3 text-left font-semibold text-[0.9375rem] text-turf-950 leading-tight shadow-[0_4px_0_#b9c4b2] transition hover:bg-white active:translate-y-1 active:shadow-none aria-pressed:translate-y-1 aria-pressed:shadow-none"
-              >
-                <span
-                  className={cn(
-                    "size-3 shrink-0 rounded-full",
-                    call === i ? "lamp-on" : "lamp-off",
-                    call === i && busy && "animate-lamp",
-                  )}
-                />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="mt-4 text-center text-sm text-turf-300">
-        A scripted example. The answers at the end are yours.
+          <p
+            className="mb-3 font-board text-3xl text-chalk uppercase leading-none"
+            style={{ transform: "translateZ(6px)" }}
+          >
+            Call the bullpen
+          </p>
+          <ul className="solid space-y-3">
+            {CALLS.map(({ label }, i) => (
+              <li key={label} className="solid">
+                <button
+                  type="button"
+                  onClick={() => onPick(i)}
+                  aria-pressed={call === i}
+                  className="solid flex w-full items-center gap-3 rounded-md bg-chalk px-3 py-3 text-left font-semibold text-[0.9375rem] text-turf-950 leading-tight transition-transform duration-200 [transform:translateZ(16px)] hover:bg-white hover:[transform:translateZ(24px)] active:[transform:translateZ(3px)] aria-pressed:[transform:translateZ(4px)]"
+                >
+                  <Thick depth={12} layers={4} className="rounded-md bg-[#aab6a4]" />
+                  <span
+                    className={cn(
+                      "size-3 shrink-0 rounded-full",
+                      call === i ? "lamp-on" : "lamp-off",
+                      call === i && busy && "animate-lamp",
+                    )}
+                  />
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Tilt>
+      <p className="relative z-20 mt-10 text-center text-sm text-turf-300">
+        A scripted example. The last answer is yours.
       </p>
     </div>
   );
 }
 
-function Handset({ className }: { className?: string }) {
+/** One slice of the receiver; stacked, they make it round. */
+function Handset({ front, lift }: { front: boolean; lift: number }) {
   return (
-    <svg viewBox="0 0 300 96" className={className} aria-hidden>
-      <title>Handset</title>
+    <svg
+      viewBox="0 0 300 96"
+      className="absolute inset-0 w-full overflow-visible"
+      style={{ transform: `translateZ(${lift}px)` }}
+      aria-hidden
+    >
       <path
         d="M26 88C12 88 6 78 6 64 6 30 40 8 150 8s144 22 144 56c0 14-6 24-20 24h-34c-12 0-18-7-19-18-1-12-10-16-71-16s-70 4-71 16c-1 11-7 18-19 18Z"
-        fill="#23110b"
+        fill={front ? "#2b1610" : "#160a06"}
       />
-      <path
-        d="M22 52C34 28 74 17 150 17s116 11 128 35"
-        fill="none"
-        stroke="#6a4436"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
+      {front ? (
+        <path
+          d="M22 52C34 28 74 17 150 17s116 11 128 35"
+          fill="none"
+          stroke="#7d5546"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+      ) : null}
     </svg>
   );
 }

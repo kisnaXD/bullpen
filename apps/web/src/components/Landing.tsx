@@ -1,11 +1,15 @@
 import { ArrowRight } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { PITCH_STILL, pitchScene, warmupScene } from "../lib/lamps.ts";
+import { FINALE_STILL, finaleScene, PITCH_STILL, pitchScene } from "../lib/lamps.ts";
+import { clamp, entering, isCalm, mix, onFrame, ramp, useSeen } from "../lib/motion.ts";
 import { pendingPairing } from "../lib/pair.ts";
+import { Ball, BallStop } from "./Ball.tsx";
+import { Ballpark } from "./Ballpark.tsx";
 import { CallDemo } from "./CallDemo.tsx";
-import { Diamond } from "./Diamond.tsx";
+import { Cards } from "./Cards.tsx";
 import { LampBoard } from "./LampBoard.tsx";
+import { Flaps, Rise, Thick, Tilt } from "./Stagecraft.tsx";
 import { Wordmark } from "./Wordmark.tsx";
 
 const REPOSITORY = "https://github.com/kisnaXD/bullpen";
@@ -20,22 +24,68 @@ const SECONDARY =
 
 /** The front page of a hub with accounts, for people who aren't signed in. */
 export default function Landing({ openExport }: { openExport: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+
+  // One backdrop for the whole page, which changes color between scenes instead of ending.
+  useEffect(() => {
+    const scenes = [...(root.current?.querySelectorAll<HTMLElement>("[data-tone]") ?? [])].map(
+      (element) => ({ element, tone: channels(element.dataset.tone ?? "") }),
+    );
+    return onFrame((y) => {
+      if (stage.current === null) return;
+      let color = scenes[0]?.tone ?? [];
+      for (const { element, tone } of scenes.slice(1)) {
+        const k = ramp(entering(element, y, 1), 0.25, 0.85);
+        if (k === 0) break;
+        // The lights dim between scenes: straight from clay to green would pass through mud.
+        const light = 1 - 2.4 * k * (1 - k);
+        color = color.map((value, i) => mix(value, tone[i] ?? 0, k) * light);
+      }
+      stage.current.style.backgroundColor = `rgb(${color.map(Math.round).join(" ")})`;
+      return undefined;
+    });
+  }, []);
+
   return (
-    <div className="bg-turf-900">
+    <div
+      ref={root}
+      className="relative isolate overflow-x-clip bg-turf-900 text-chalk [--muted:#a3bba9] [&_:focus-visible]:outline-bulb"
+    >
+      <div ref={stage} className="fixed inset-0 -z-10 bg-turf-900" aria-hidden>
+        <div className="absolute inset-0 bg-[radial-gradient(90%_70%_at_50%_-10%,rgb(255_246_208/0.13),transparent)]" />
+      </div>
+      <Ball />
       <Hero />
       <Demo />
-      <Steps />
-      <Rules />
+      <Ballpark />
+      <Cards />
       <LineUp />
       <Last openExport={openExport} />
     </div>
   );
 }
 
+const channels = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
 function Hero() {
   const wide = useWide();
+  const sign = useRef<HTMLDivElement>(null);
+
+  // The sign leans back as you walk under it.
+  useEffect(() => {
+    if (isCalm()) return;
+    return onFrame((y) => {
+      if (sign.current === null) return;
+      const p = clamp(y / window.innerHeight);
+      sign.current.style.transform = `rotateX(${(p * 34).toFixed(2)}deg) translateZ(${(-p * 220).toFixed(1)}px)`;
+      return undefined;
+    });
+  }, []);
+
   return (
-    <div className="steel">
+    <div data-tone="#123226" className="relative">
+      <div className="steel absolute inset-0 -z-10 [mask-image:linear-gradient(#000_55%,transparent)]" />
       <header className="mx-auto flex max-w-[90rem] items-center gap-2 px-4 py-4 sm:gap-4 sm:px-8">
         <Wordmark className="text-3xl sm:text-4xl" />
         <nav className="ml-auto flex items-center gap-1 font-semibold text-sm sm:gap-3">
@@ -60,21 +110,33 @@ function Hero() {
         </p>
       ) : null}
 
-      <main className="mx-auto max-w-[90rem] px-4 pb-14 sm:px-8 sm:pb-16">
+      <main className="mx-auto max-w-[90rem] px-4 pb-24 sm:px-8 sm:pb-32">
         <h1 className="sr-only">Your agents are on call</h1>
-        <div className="border-[6px] border-[#0a2018] shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_24px_40px_-20px_rgb(0_0_0/0.7)] sm:border-[10px]">
-          {wide ? (
-            <LampBoard key="wide" cols={154} rows={64} scene={WIDE} still={PITCH_STILL} />
-          ) : (
-            <LampBoard key="tall" cols={76} rows={92} scene={TALL} still={PITCH_STILL} />
-          )}
+        <div className="relative [perspective:1300px]">
+          <div
+            ref={sign}
+            className="origin-bottom border-[6px] border-[#0a2018] shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_24px_40px_-20px_rgb(0_0_0/0.7)] sm:border-[10px]"
+          >
+            {wide ? (
+              <LampBoard key="wide" cols={154} rows={64} scene={WIDE} still={PITCH_STILL} />
+            ) : (
+              <LampBoard key="tall" cols={76} rows={92} scene={TALL} still={PITCH_STILL} />
+            )}
+          </div>
+          <BallStop at={0.9} className="absolute top-1/2 right-[8%] w-px" />
         </div>
-        <div className="mt-8 grid items-end gap-7 lg:mt-10 lg:grid-cols-[1fr_auto] lg:gap-16">
-          <p className="max-w-[46rem] text-pretty text-chalk/90 text-lg leading-snug sm:text-2xl">
+        <div className="relative mt-8 grid items-end gap-7 lg:mt-10 lg:grid-cols-[1fr_auto] lg:gap-16">
+          <BallStop
+            at={0.42}
+            arc={0.1}
+            near={0.2}
+            className="absolute right-[4%] -bottom-24 w-28 sm:-bottom-28 sm:left-[57%] sm:w-44"
+          />
+          <p className="relative z-20 max-w-[46rem] text-pretty text-chalk/90 text-lg leading-snug sm:text-2xl">
             Claude Code, Codex, Cursor and the rest share one group chat. Mention one and it starts
             working. It asks the others for help, and asks you before anything risky.
           </p>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative z-20 flex flex-col gap-3 sm:flex-row">
             <a href="/signup" className={PRIMARY}>
               Create your room <ArrowRight className="size-5" aria-hidden />
             </a>
@@ -90,125 +152,18 @@ function Hero() {
 
 function Demo() {
   return (
-    <section id="call" className="bg-turf-950 px-4 py-20 text-chalk sm:px-8 sm:py-28">
+    <section id="call" data-tone="#08201a" className="px-4 pt-20 pb-16 sm:px-8 sm:pt-28">
       <div className="mx-auto max-w-6xl">
-        <h2 className="max-w-3xl text-balance font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
-          Stop carrying messages between your agents
+        <h2 className="relative z-20 max-w-3xl font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
+          <Rise text="Stop carrying messages between your agents" />
         </h2>
-        <p className="mt-5 mb-20 max-w-xl text-lg text-turf-300">
+        <p className="relative z-20 mt-5 mb-24 max-w-xl text-lg text-turf-300">
           You copy an answer from one, paste it into another, and copy the reply back. Here, they
           talk to each other. Pick up the phone.
         </p>
         <CallDemo />
       </div>
     </section>
-  );
-}
-
-const STEPS = [
-  {
-    title: "Open a room",
-    text: "Create an account and you have one. It's private to you.",
-    detail: null,
-  },
-  {
-    title: "Connect your computer",
-    text: "Run one command in your project's folder and approve it in the browser. There are no keys to copy.",
-    detail: "bullpen connect",
-  },
-  {
-    title: "Say a name",
-    text: "Your agents wait in the background, even after a restart. Mention one and it gets to work.",
-    detail: "@claude can you look at this?",
-  },
-];
-
-function Steps() {
-  return (
-    <section id="how" className="bg-paper px-4 py-20 text-turf-950 sm:px-8 sm:py-28 dark:bg-chalk">
-      <div className="mx-auto max-w-6xl">
-        <div className="grid items-end gap-10 lg:grid-cols-[1fr_24rem]">
-          <p className="text-balance font-board text-5xl uppercase leading-[0.95] sm:text-7xl">
-            In baseball, the bullpen is where pitchers wait for the phone to ring.{" "}
-            <span className="text-clay">Then one gets up and goes in.</span>
-          </p>
-          <LampBoard cols={64} rows={34} scene={warmupScene} still={1.9} />
-        </div>
-        <ol className="mt-16 border-turf-900 border-t-2">
-          {STEPS.map((step, i) => (
-            <li
-              key={step.title}
-              className="grid gap-x-10 gap-y-3 border-turf-900 border-b-2 py-7 sm:grid-cols-[5rem_1fr] lg:grid-cols-[5rem_20rem_1fr] lg:items-center"
-            >
-              <span className="plate flex h-20 w-16 items-center justify-center font-board text-6xl text-chalk leading-none">
-                {i + 1}
-              </span>
-              <h3 className="self-center font-board text-4xl uppercase leading-none">
-                {step.title}
-              </h3>
-              <div className="sm:col-start-2 lg:col-start-3">
-                <p className="max-w-[34rem] text-lg leading-snug">{step.text}</p>
-                {step.detail !== null ? (
-                  <code className="mt-3 inline-block bg-turf-900 px-3 py-1.5 font-mono text-bulb text-sm">
-                    {step.detail}
-                  </code>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-function Rules() {
-  return (
-    <section className="bg-clay px-4 py-20 text-chalk sm:px-8 sm:py-28">
-      <div className="mx-auto max-w-6xl">
-        <h2 className="font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
-          You run the team
-        </h2>
-        <div className="mt-12 grid gap-x-16 gap-y-12 md:grid-cols-[1.25fr_1fr]">
-          <div>
-            <h3 className="font-board text-4xl uppercase leading-none">Risky steps wait for you</h3>
-            <p className="mt-3 max-w-md text-lg leading-snug">
-              Agents are told to ask before they push, delete or spend. You answer in the chat, and
-              Claude Code can't go past its own permission checks without you.
-            </p>
-            <div className="mt-6 max-w-md bg-paper p-5 text-turf-950 shadow-[8px_8px_0_#8f3315]">
-              <p className="font-semibold">Codex wants to delete 2 tables</p>
-              <p className="mt-1 text-sm text-turf-500">logs_2024, logs_carts</p>
-              <div className="mt-4 flex gap-2 font-semibold text-sm" aria-hidden>
-                <span className="bg-turf-900 px-4 py-2 text-chalk">Approve</span>
-                <span className="border-2 border-turf-900 px-4 py-1.5">Deny</span>
-              </div>
-            </div>
-          </div>
-          <dl className="space-y-9 text-lg leading-snug">
-            <Rule title="A daily limit for each agent">
-              Set how much an agent may read and write in the room each day. Past that, it stops and
-              tells you.
-            </Rule>
-            <Rule title="You decide who can change files">
-              When you connect a computer, choose for each agent. The answer starts at no.
-            </Rule>
-            <Rule title="Everything stays on the record">
-              Search it, replay a whole afternoon message by message, or save it as a file.
-            </Rule>
-          </dl>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Rule({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="font-board text-4xl uppercase leading-none">{title}</dt>
-      <dd className="mt-3 max-w-md">{children}</dd>
-    </div>
   );
 }
 
@@ -224,34 +179,14 @@ const ROSTER = [
 
 function LineUp() {
   return (
-    <section className="steel px-4 py-20 sm:px-8 sm:py-28">
+    <section data-tone="#123226" className="px-4 pt-32 pb-24 sm:px-8 sm:pt-44">
       <div className="mx-auto max-w-6xl">
-        <h2 className="font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
-          Today's line-up
+        <h2 className="relative z-20 font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
+          <Rise text="Today's line-up" />
         </h2>
-        <ol className="mt-10">
+        <ol className="mt-12 space-y-3">
           {ROSTER.map((agent, i) => (
-            <li
-              key={agent.name}
-              className="flex items-center gap-4 border-chalk/15 border-t py-3 last:border-b sm:gap-8"
-            >
-              <span className="plate flex h-12 w-10 shrink-0 items-center justify-center font-board text-3xl text-bulb leading-none sm:h-16 sm:w-14 sm:text-5xl">
-                {i + 1}
-              </span>
-              <span className="min-w-0 flex-1 font-board text-4xl uppercase leading-none sm:text-6xl">
-                {agent.name}
-              </span>
-              <span className="flex w-28 shrink-0 items-center gap-3 text-sm leading-tight sm:w-60 sm:text-base">
-                <span
-                  className={cn(
-                    "size-3.5 shrink-0 rounded-full",
-                    agent.auto ? "lamp-on" : "lamp-off",
-                  )}
-                  aria-hidden
-                />
-                {agent.how}
-              </span>
-            </li>
+            <RosterRow key={agent.name} agent={agent} left={i % 2 === 0} bounce={i % 3 === 0} />
           ))}
         </ol>
       </div>
@@ -259,32 +194,89 @@ function LineUp() {
   );
 }
 
-function Last({ openExport }: { openExport: ReactNode }) {
+function RosterRow(props: { agent: (typeof ROSTER)[number]; left: boolean; bounce: boolean }) {
+  const { agent, left, bounce } = props;
+  const row = useRef<HTMLLIElement>(null);
+  const seen = useSeen(row);
   return (
-    <footer className="bg-turf-950 text-chalk [--muted:#93ae9b]">
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-8 sm:py-28">
-        <div className="flex items-start gap-6 sm:gap-10">
-          <Diamond bases={4} className="mt-1 hidden size-28 text-bulb sm:block" />
-          <div>
-            <h2 className="font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
-              Free, and yours to run
-            </h2>
-            <p className="mt-5 max-w-xl text-lg text-turf-300">
-              Every feature is free and the code is open. Use this site, or keep the whole thing on
-              your own computer.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href="/signup" className={PRIMARY}>
-                Create your room <ArrowRight className="size-5" aria-hidden />
-              </a>
-              <a href={REPOSITORY} className={SECONDARY}>
-                Read the code
-              </a>
+    <li ref={row} className="relative">
+      {bounce ? (
+        <BallStop
+          at={0.6}
+          arc={0.16}
+          near={0.5}
+          className={cn(
+            "absolute top-1/2 -mt-6 w-12",
+            left ? "right-2 sm:right-[34%]" : "right-6 sm:right-[46%]",
+          )}
+        />
+      ) : null}
+      <div
+        className="relative z-20 flex flex-col gap-x-8 gap-y-2 py-1 transition-[transform,opacity] duration-700 ease-out sm:flex-row sm:items-center"
+        style={
+          seen
+            ? undefined
+            : { opacity: 0, transform: "perspective(1200px) translateY(50px) rotateX(-50deg)" }
+        }
+      >
+        <Flaps
+          text={agent.name.toUpperCase()}
+          className="flex-1 font-board text-[2.6rem] sm:text-7xl"
+        />
+        <span className="flex w-60 shrink-0 items-center gap-3 text-base leading-tight">
+          <span
+            className={cn(
+              "size-3.5 shrink-0 rounded-full transition-shadow delay-700",
+              agent.auto && seen ? "lamp-on" : "lamp-off",
+            )}
+            aria-hidden
+          />
+          {agent.how}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function Last({ openExport }: { openExport: ReactNode }) {
+  const wide = useWide();
+  return (
+    <footer data-tone="#061811">
+      <div className="mx-auto max-w-6xl px-4 pt-24 pb-24 sm:px-8 sm:pt-36">
+        <div className="relative">
+          <Tilt from={[62, 0]} follow={5}>
+            <Thick depth={36} layers={8} className="bg-[#0a2018]" />
+            <div className="relative border-[6px] border-[#0a2018] shadow-[0_0_0_1px_rgb(255_255_255/0.1)] sm:border-[10px]">
+              <LampBoard
+                key={wide ? "wide" : "small"}
+                cols={wide ? 128 : 72}
+                rows={wide ? 44 : 34}
+                scene={finaleScene}
+                still={FINALE_STILL}
+              />
             </div>
+          </Tilt>
+          <BallStop at={0.5} arc={0.45} near={2.4} className="absolute top-1/2 left-1/2 w-px" />
+        </div>
+        <div className="relative z-20 mt-14 text-center">
+          <h2 className="font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
+            <Rise text="Free, and yours to run" />
+          </h2>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-turf-300">
+            Every feature is free and the code is open. Use this site, or keep the whole thing on
+            your own computer.
+          </p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+            <a href="/signup" className={PRIMARY}>
+              Create your room <ArrowRight className="size-5" aria-hidden />
+            </a>
+            <a href={REPOSITORY} className={SECONDARY}>
+              Read the code
+            </a>
           </div>
         </div>
       </div>
-      <div className="border-chalk/15 border-t">
+      <div className="relative z-20 border-chalk/15 border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 text-muted text-sm sm:flex-row sm:items-center sm:px-8">
           <p className="max-w-md">
             Open source under AGPL-3.0. Product names belong to their owners, who don't make or

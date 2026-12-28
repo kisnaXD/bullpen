@@ -418,3 +418,58 @@ export const warmupScene: Scene = (ctx, w, h, elapsed) => {
     if (x < w + 4) ball(ctx, [x, ground - 0.8 * size], size * 0.05);
   }
 };
+
+const BURSTS = [
+  { at: 0.3, x: 0.2, y: 0.34, size: 0.42 },
+  { at: 0.9, x: 0.78, y: 0.3, size: 0.5 },
+  { at: 1.5, x: 0.48, y: 0.42, size: 0.62 },
+  { at: 6.6, x: 0.14, y: 0.4, size: 0.4 },
+  { at: 7.2, x: 0.86, y: 0.36, size: 0.45 },
+] as const;
+const RISING = 0.5;
+const SHOW_LENGTH = 9;
+
+/** Fireworks over the outfield, and then the call that starts a game. */
+export const finaleScene: Scene = (ctx, w, h, elapsed) => {
+  const t = elapsed % SHOW_LENGTH;
+  if (t > 2.3) {
+    paintLines(ctx, w, h, ["PLAY BALL"]);
+    // The words are lit from the middle outward.
+    const open = Math.min(1, (t - 2.3) / 0.7) * (w / 2);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, w / 2 - open, h);
+    ctx.fillRect(w / 2 + open, 0, w, h);
+    ctx.fillStyle = "#fff";
+  }
+  for (const burst of BURSTS) {
+    const age = t - burst.at;
+    if (age < 0 || age > 2) continue;
+    const x = burst.x * w;
+    const top = burst.y * h;
+    if (age < RISING) {
+      const y = h + (top - h) * Math.sin(((age / RISING) * Math.PI) / 2);
+      ctx.fillRect(Math.round(x), Math.round(y), 1.5, 4);
+      continue;
+    }
+    const life = (age - RISING) / 1.5;
+    const reach = burst.size * h * (1 - (1 - life) ** 3);
+    ctx.globalAlpha = Math.max(0, 1 - life * life);
+    for (let ring = 1; ring <= 3; ring += 1) {
+      const sparks = ring * 7;
+      for (let i = 0; i < sparks; i += 1) {
+        const angle = (i / sparks) * Math.PI * 2 + ring;
+        const r = (reach * ring) / 3;
+        ctx.fillRect(
+          Math.round(x + Math.cos(angle) * r * 1.15),
+          Math.round(top + Math.sin(angle) * r + life * life * h * 0.16),
+          1.5,
+          1.5,
+        );
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+};
+
+/** `finaleScene` with its words lit, for people who prefer no motion. */
+export const FINALE_STILL = 4;

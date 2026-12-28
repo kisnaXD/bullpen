@@ -43,6 +43,7 @@
 
   --animate-ring: ring 1.6s ease-in-out infinite;
   --animate-lamp: lamp 1.2s ease-in-out infinite;
+  --animate-hop: hop 1.1s ease-out infinite;
   --animate-play: play 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
@@ -131,8 +132,143 @@ body {
   }
   .animate-ring,
   .animate-lamp,
-  .animate-play {
+  .animate-hop,
+  .animate-play,
+  .card-art * {
     animation: none;
+  }
+}
+
+/* ── The front page ─────────────────────────────────────────────────────────── */
+
+.solid {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.rise {
+  display: block;
+}
+.rise-word {
+  display: inline-block;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.08),
+    opacity 0.35s;
+}
+.rise[data-seen="false"] .rise-word {
+  opacity: 0;
+  transform: perspective(900px) translateY(0.5em) rotateX(-85deg);
+}
+
+/* One letter of a split-flap display. */
+.flap {
+  position: relative;
+  display: inline-flex;
+  width: 0.5em;
+  height: 1em;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  background: linear-gradient(#0a2018 49%, #04120c 49% 51%, #0d2a1f 51%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Upright on the model ballpark, always facing the viewer while the field turns below. */
+.upright {
+  position: absolute;
+  transform-origin: 50% 100%;
+  transform: translate(-50%, -100%) rotateZ(calc(var(--turn, 0deg) * -1)) rotateX(-90deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  backface-visibility: hidden;
+}
+
+/* The model ballpark is built 600px wide; this fits it to the window. */
+:root {
+  --park: 0.62;
+}
+@media (min-width: 640px) {
+  :root {
+    --park: 0.85;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --park: 1;
+  }
+}
+@media (min-width: 1280px) and (min-height: 760px) {
+  :root {
+    --park: 1.12;
+  }
+}
+
+@keyframes hop {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateY(-22px);
+  }
+}
+
+@keyframes press {
+  0%,
+  35%,
+  75%,
+  100% {
+    transform: none;
+    background: var(--color-chalk);
+  }
+  42%,
+  65% {
+    transform: translateY(3px);
+    background: var(--color-bulb);
+  }
+}
+@keyframes point {
+  0%,
+  100% {
+    transform: translate(70px, 50px);
+  }
+  38%,
+  68% {
+    transform: none;
+  }
+}
+@keyframes needle {
+  0% {
+    transform: rotate(-80deg);
+  }
+  60%,
+  92% {
+    transform: rotate(52deg);
+  }
+  100% {
+    transform: rotate(-80deg);
+  }
+}
+@keyframes switch {
+  0%,
+  40% {
+    transform: none;
+  }
+  50%,
+  90% {
+    transform: translateX(36px);
+  }
+}
+@keyframes reel {
+  to {
+    transform: rotate(360deg);
   }
 }
 

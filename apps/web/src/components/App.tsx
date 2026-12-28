@@ -47,8 +47,8 @@ const AccountButton = lazy(() =>
 export function App() {
   const clerkKey = useBullpen((s) => s.clerkKey);
   const phase = useBullpen((s) => s.phase);
-  // Visitors see the front page at once; Clerk loads behind it. It only waits for Clerk where
-  // someone was signed in, whose room comes next.
+  // Visitors get the front page without Clerk, which is several times its size: logging in is a
+  // page of its own. Where someone was signed in, Clerk decides, and their room comes next.
   const [visitor] = useState(() => !wasSignedIn() && window.location.pathname === "/");
   if (clerkKey === null) return <Room />;
   const landing = (
@@ -56,25 +56,22 @@ export function App() {
       <Landing openExport={<OpenExport />} />
     </Suspense>
   );
-  const front = visitor && phase === "account";
+  if (visitor && phase === "account") return landing;
   return (
-    <>
-      {front ? landing : null}
-      <Suspense fallback={front ? null : <Loading />}>
-        <Accounts
-          clerkKey={clerkKey}
-          loading={front ? null : <Loading />}
-          landing={front ? null : landing}
-        >
-          <Room />
-        </Accounts>
-      </Suspense>
-    </>
+    <Suspense fallback={<Loading />}>
+      <Accounts clerkKey={clerkKey} loading={<Loading />} landing={landing}>
+        <Room />
+      </Accounts>
+    </Suspense>
   );
 }
 
-/** Clerk's own marker, readable before its script has loaded: 0 or absent when signed out. */
+/**
+ * Clerk's own marker, readable before its script has loaded: 0 or absent when signed out. On the
+ * way back from its own pages, Clerk still has to pick the session up from the address.
+ */
 function wasSignedIn(): boolean {
+  if (window.location.search.includes("__clerk")) return true;
   return /(?:^|; )__client_uat[^=]*=[1-9]/.test(document.cookie);
 }
 
