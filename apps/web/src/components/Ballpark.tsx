@@ -71,7 +71,7 @@ export function Ballpark() {
     <section
       ref={section}
       id="how"
-      data-tone="#1d5238"
+      data-tone="ground"
       data-pin
       className={calm ? "py-20" : "h-[480vh]"}
     >
@@ -92,7 +92,7 @@ export function Ballpark() {
           <Panel shown={calm || base === 0} side={base > 0 ? "past" : "next"} calm={calm}>
             <h2 className="max-w-md font-board text-5xl uppercase leading-[0.93] sm:text-6xl">
               <Rise text="In baseball, the bullpen is where pitchers wait for the phone to ring." />
-              <Rise text="Then one gets up and goes in." className="text-bulb" />
+              <Rise text="Then one gets up and goes in." className="text-clay dark:text-bulb" />
             </h2>
           </Panel>
           {STEPS.map((step, i) => (
@@ -102,15 +102,15 @@ export function Ballpark() {
               side={base > i + 1 ? "past" : "next"}
               calm={calm}
             >
-              <p className="font-board text-6xl text-bulb leading-none sm:text-8xl">
-                <Flaps key={String(base === i + 1)} text={String(i + 1)} />
+              <p className="font-board text-6xl leading-none sm:text-8xl">
+                <Flaps key={String(base === i + 1)} text={String(i + 1)} className="text-bulb" />
               </p>
               <h3 className="mt-4 font-board text-5xl uppercase leading-[0.93] sm:text-7xl">
                 {step.title}
               </h3>
               <p className="mt-3 max-w-md text-lg leading-snug sm:text-xl">{step.text}</p>
               {step.detail !== null ? (
-                <code className="mt-4 inline-block bg-turf-950 px-3 py-2 font-mono text-bulb text-sm sm:text-base">
+                <code className="mt-4 inline-block bg-night-950 px-3 py-2 font-mono text-bulb text-sm sm:text-base">
                   {step.detail}
                 </code>
               ) : null}
@@ -151,14 +151,14 @@ export function Ballpark() {
                     <div className={cn("text-center", base === 3 && i === 0 && "animate-hop")}>
                       <span
                         className={cn(
-                          "mb-1 block whitespace-nowrap bg-chalk px-2 py-1 font-semibold text-sm text-turf-950 transition-opacity",
+                          "mb-1 block whitespace-nowrap bg-ink px-2 py-1 font-semibold text-ground text-sm transition-opacity",
                           base === 3 && i === 0 ? "opacity-100" : "opacity-0",
                         )}
                       >
                         On it.
                       </span>
                       <NamePlate participant={{ ...player, kind: "agent" }} size="lg" />
-                      <span className="mx-auto block h-7 w-1.5 bg-turf-950" />
+                      <span className="mx-auto block h-7 w-1.5 bg-muted" />
                     </div>
                   </div>
                 </div>
@@ -236,12 +236,12 @@ function Floodlight({ angle, on }: { angle: number; on: boolean }) {
       className="upright"
       style={{ left: 300 + 282 * Math.cos(radians), top: 300 + 282 * Math.sin(radians) }}
     >
-      <span className="grid grid-cols-4 gap-1 bg-turf-950 p-1.5">
+      <span className="grid grid-cols-4 gap-1 bg-night-700 p-1.5">
         {[1, 2, 3, 4, 5, 6, 7, 8].map((lamp) => (
           <span key={lamp} className={cn("size-3 rounded-full", on ? "lamp-on" : "lamp-off")} />
         ))}
       </span>
-      <span className="mx-auto block h-24 w-1.5 bg-turf-950" />
+      <span className="mx-auto block h-24 w-1.5 bg-muted" />
     </div>
   );
 }
@@ -249,7 +249,7 @@ function Floodlight({ angle, on }: { angle: number; on: boolean }) {
 const WALL = [3, 6, 9, 12, 15, 18];
 const SOIL = [-6, -12, -18, -24, -30, -36];
 
-/** The ground: a round slab of turf with a wall around it. */
+/** The ground: a round slab with a wall around it. */
 function Field() {
   return (
     <>
@@ -259,7 +259,7 @@ function Field() {
           className="absolute inset-0 rounded-full"
           style={{
             transform: `translateZ(${z}px)`,
-            background: z > -10 ? "#123226" : z < -30 ? "#3f1a0d" : "#6d2a14",
+            background: z > -10 ? "var(--wall)" : "var(--soil)",
           }}
         />
       ))}
@@ -270,31 +270,31 @@ function Field() {
           </clipPath>
           <radialGradient id="park-light" cx="50%" cy="50%" r="50%">
             <stop offset="0" stopColor="#fff6d0" stopOpacity="0.28" />
-            <stop offset="1" stopColor="#04120c" stopOpacity="0.42" />
+            <stop offset="1" stopColor="#000" style={{ stopOpacity: "var(--dusk)" }} />
           </radialGradient>
         </defs>
         <g clipPath="url(#park-round)">
-          <rect width="600" height="600" fill="#2f7a4d" />
+          <rect width="600" height="600" fill="var(--grass)" />
           {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <rect key={i} x={i * 90} width="45" height="600" fill="#3a8a59" />
+            <rect key={i} x={i * 90} width="45" height="600" fill="var(--grass-mown)" />
           ))}
-          <circle cx="300" cy="300" r="286" fill="none" stroke="#b5532d" strokeWidth="22" />
-          <circle cx="300" cy="300" r="196" fill="#b5532d" />
-          <path d="M300 184 416 300 300 416 184 300Z" fill="#358352" />
+          <circle cx="300" cy="300" r="286" fill="none" stroke="var(--dirt)" strokeWidth="22" />
+          <circle cx="300" cy="300" r="196" fill="var(--dirt)" />
+          <path d="M300 184 416 300 300 416 184 300Z" fill="var(--grass-mown)" />
           <path
             d="M300 440 440 300 300 160 160 300Z"
             fill="none"
-            stroke="#f3f7ec"
+            stroke="#fff"
             strokeWidth="4"
             strokeOpacity="0.85"
           />
           <path
             d="M300 440 0 140M300 440 600 140"
-            stroke="#f3f7ec"
+            stroke="#fff"
             strokeWidth="4"
             strokeOpacity="0.5"
           />
-          <circle cx="300" cy="300" r="34" fill="#b5532d" />
+          <circle cx="300" cy="300" r="34" fill="var(--dirt)" />
           <circle cx="300" cy="300" r="300" fill="url(#park-light)" />
         </g>
       </svg>
@@ -304,7 +304,7 @@ function Field() {
           className="absolute inset-0 rounded-full border-[7px]"
           style={{
             transform: `translateZ(${z}px)`,
-            borderColor: z === 18 ? "#ffc64a" : "#0b241b",
+            borderColor: z === 18 ? "#ffc64a" : "var(--wall)",
           }}
         />
       ))}

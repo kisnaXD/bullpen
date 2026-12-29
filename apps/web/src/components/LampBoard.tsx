@@ -31,7 +31,7 @@ export function LampBoard({ cols, rows, scene, still, className }: Props) {
   return (
     <div
       aria-hidden
-      className={cn("relative overflow-hidden bg-[#071a12]", className)}
+      className={cn("relative overflow-hidden bg-night-950", className)}
       style={{ aspectRatio: `${cols} / ${rows}` }}
     >
       <canvas ref={canvas} className="absolute inset-0 size-full" />

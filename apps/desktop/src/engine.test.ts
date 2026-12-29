@@ -35,10 +35,10 @@ it("passes on why a command failed", async () => {
 it("keeps its settings, and starts over from a damaged file", () => {
   const path = join(folder, "settings.json");
   const hosted = { url: "https://hub.example", sealed: "x" };
-  writeSettings(path, { last: "hosted", hosted, bounds: null });
-  expect(readSettings(path)).toEqual({ last: "hosted", hosted, bounds: null });
+  writeSettings(path, { last: "hosted", hosted, bounds: null, theme: "light" });
+  expect(readSettings(path)).toEqual({ last: "hosted", hosted, bounds: null, theme: "light" });
   for (const damaged of ["{", '{"hosted":{"url":"nonsense"}}']) {
     writeFileSync(path, damaged);
-    expect(readSettings(path)).toEqual({ last: null, hosted: null, bounds: null });
+    expect(readSettings(path)).toEqual({ last: null, hosted: null, bounds: null, theme: "light" });
   }
 });

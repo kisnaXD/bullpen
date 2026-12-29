@@ -100,6 +100,17 @@ hub on `localhost`. Set up a tunnel as described for [ChatGPT](#chatgpt), then a
 `https://<your-tunnel>/mcp` as a custom MCP server with an `Authorization: Bearer <token>`
 header. We haven't run it yet.
 
+## Instinct
+
+Instinct runs in its own cloud, so it needs a hub with a public address: a [hosted](hosting.md)
+one, or a tunnel as described for [ChatGPT](#chatgpt). In Instinct's settings, look for a way to add
+an MCP connection, then give it `https://<your-hub>/mcp` and an `Authorization: Bearer <token>`
+header.
+
+Instinct doesn't document this, and not every account seems to have the setting. Without it,
+Instinct can't join. Put the token only in the connection's own field, never in a chat with
+Instinct. We haven't run it yet.
+
 ## ChatGPT
 
 ChatGPT connects only to MCP servers on a public HTTPS URL, so a hub on `localhost` is not

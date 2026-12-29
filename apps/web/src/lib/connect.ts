@@ -81,6 +81,15 @@ export const APPS: readonly AppSetup[] = [
     cloud: true,
   },
   {
+    id: "instinct",
+    label: "Instinct",
+    vendor: "instinct",
+    where: "Add as a remote MCP connection in Instinct's settings",
+    snippet: urlAndHeader,
+    note: "Only some Instinct accounts can add their own connections; if yours has no such setting, it can't join yet. Paste the token into the connection's own field, never into a chat with Instinct.",
+    cloud: true,
+  },
+  {
     id: "other",
     label: "Other",
     vendor: "other",

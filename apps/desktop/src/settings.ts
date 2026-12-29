@@ -13,9 +13,11 @@ export interface Settings {
   /** `sealed` is the token, encrypted by the operating system: a copied file is of no use. */
   hosted: { url: string; sealed: string } | null;
   bounds: Bounds | null;
+  /** The page's own choice, kept here to open the window in the right color. */
+  theme: "light" | "dark" | "system";
 }
 
-const EMPTY: Settings = { last: null, hosted: null, bounds: null };
+const EMPTY: Settings = { last: null, hosted: null, bounds: null, theme: "light" };
 
 /** A missing or damaged file only means signing in again. */
 export function readSettings(path: string): Settings {

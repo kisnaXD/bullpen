@@ -239,8 +239,8 @@ function paintBall(ctx: CanvasRenderingContext2D, box: number, m: number[]) {
   ctx.globalAlpha = 1;
 
   const shade = ctx.createRadialGradient(c - r * 0.3, c - r * 0.4, r * 0.5, c, c, r);
-  shade.addColorStop(0, "rgb(10 30 20 / 0)");
-  shade.addColorStop(0.75, "rgb(10 30 20 / 0.16)");
-  shade.addColorStop(1, "rgb(5 20 14 / 0.62)");
+  shade.addColorStop(0, "rgb(30 26 20 / 0)");
+  shade.addColorStop(0.75, "rgb(30 26 20 / 0.16)");
+  shade.addColorStop(1, "rgb(20 17 12 / 0.62)");
   disc(shade);
 }

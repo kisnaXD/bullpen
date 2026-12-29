@@ -6,12 +6,13 @@ import {
   Hand,
   ListChecks,
   type LucideIcon,
+  MessagesSquare,
   Plus,
   Search,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { type PanelTab, useBullpen, useReadOnly } from "../store.ts";
+import { type Page, useBullpen, useReadOnly } from "../store.ts";
 import { AddAgentDialog } from "./AddAgentDialog.tsx";
 import { AgentDialog } from "./AgentDialog.tsx";
 import { Avatar, PRESENCE_LABELS } from "./Avatar.tsx";
@@ -76,21 +77,22 @@ function Work({ onPick }: { onPick: () => void }) {
   const decisions = useBullpen((s) => s.decisions.length);
   const files = useBullpen((s) => s.artifacts.length);
   return (
-    <nav aria-label="Shared work" className="space-y-px" onClickCapture={onPick}>
-      <WorkRow tab="approvals" icon={pending > 0 ? Bell : Hand} label="Approvals">
+    <nav aria-label="Pages" className="space-y-px" onClickCapture={onPick}>
+      <WorkRow page="chat" icon={MessagesSquare} label="Chat" />
+      <WorkRow page="approvals" icon={pending > 0 ? Bell : Hand} label="Approvals">
         {pending > 0 ? (
           <span className="rounded-full bg-signal px-1.5 font-semibold text-on-signal text-xs tabular-nums">
             {pending}
           </span>
         ) : null}
       </WorkRow>
-      <WorkRow tab="tasks" icon={ListChecks} label="Tasks">
+      <WorkRow page="tasks" icon={ListChecks} label="Tasks">
         <Count value={tasks} />
       </WorkRow>
-      <WorkRow tab="decisions" icon={CircleCheck} label="Decisions">
+      <WorkRow page="decisions" icon={CircleCheck} label="Decisions">
         <Count value={decisions} />
       </WorkRow>
-      <WorkRow tab="files" icon={Files} label="Files">
+      <WorkRow page="files" icon={Files} label="Files">
         <Count value={files} />
       </WorkRow>
     </nav>
@@ -101,16 +103,15 @@ function Count({ value }: { value: number }) {
   return value === 0 ? null : <span className="text-faint text-xs tabular-nums">{value}</span>;
 }
 
-function WorkRow(props: { tab: PanelTab; icon: LucideIcon; label: string; children: ReactNode }) {
-  const { tab, icon: Icon, label, children } = props;
-  const active = useBullpen((s) => s.panel.open && s.panel.tab === tab);
-  const showPanel = useBullpen((s) => s.showPanel);
-  const togglePanel = useBullpen((s) => s.togglePanel);
+function WorkRow(props: { page: Page; icon: LucideIcon; label: string; children?: ReactNode }) {
+  const { page, icon: Icon, label, children } = props;
+  const active = useBullpen((s) => s.page === page);
+  const showPage = useBullpen((s) => s.showPage);
   return (
     <button
       type="button"
-      aria-pressed={active}
-      onClick={() => (active ? togglePanel() : showPanel(tab))}
+      aria-current={active ? "page" : undefined}
+      onClick={() => showPage(page)}
       className={cn(ROW, active ? "bg-soft font-medium" : "text-muted hover:text-ink")}
     >
       <Icon className="size-4 shrink-0" aria-hidden />

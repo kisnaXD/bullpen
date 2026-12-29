@@ -88,12 +88,7 @@ export function Cards() {
   }, [calm]);
 
   return (
-    <section
-      ref={section}
-      data-tone="#a83f1d"
-      data-pin
-      className={calm ? "px-4 py-20" : "h-[400vh]"}
-    >
+    <section ref={section} data-tone="side" data-pin className={calm ? "px-4 py-20" : "h-[400vh]"}>
       <div className={calm ? "" : "sticky top-0 flex h-screen flex-col overflow-clip pt-[7vh]"}>
         <h2 className="relative z-20 px-4 text-center font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
           <Rise text="You run the team" />
@@ -128,8 +123,8 @@ export function Cards() {
                   : "absolute top-0 left-1/2 -ml-[min(9rem,38vw)] will-change-transform",
               )}
             >
-              <div className="card-face flex flex-col bg-chalk p-3 text-turf-950 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.55)]">
-                <div className="card-art relative h-[50%] shrink-0 overflow-hidden rounded-[5px] bg-turf-900">
+              <div className="card-face flex flex-col bg-raised p-3 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.35)] ring-1 ring-line">
+                <div className="card-art relative h-[50%] shrink-0 overflow-hidden rounded-[5px] bg-night-900">
                   {card.art}
                 </div>
                 <h3 className="mt-3.5 px-1 font-board text-3xl uppercase leading-[0.95]">
@@ -139,7 +134,7 @@ export function Cards() {
               </div>
               <div
                 aria-hidden
-                className="card-face flex items-center justify-center border-[10px] border-chalk bg-turf-900 text-bulb"
+                className="card-face flex items-center justify-center border-[10px] border-raised bg-night-900 text-bulb"
                 style={{ transform: "rotateY(180deg)" }}
               >
                 <Diamond bases={3} className="size-28" />
@@ -154,14 +149,11 @@ export function Cards() {
 
 function ApproveArt() {
   return (
-    <div
-      aria-hidden
-      className="flex h-full items-center justify-center font-semibold text-sm text-turf-950"
-    >
-      <div className="relative w-48 bg-turf-700 p-3 text-chalk">
+    <div aria-hidden className="flex h-full items-center justify-center font-semibold text-sm">
+      <div className="relative w-48 bg-night-700 p-3 text-chalk">
         Delete 2 tables?
         <div className="mt-3 flex gap-2">
-          <span className="animate-[press_4s_infinite] bg-chalk px-3 py-1.5 text-turf-950">
+          <span className="animate-[press_4s_infinite] bg-chalk px-3 py-1.5 text-night-950">
             Approve
           </span>
           <span className="border border-chalk/40 px-3 py-1.5">Deny</span>
@@ -174,7 +166,7 @@ function ApproveArt() {
           <path
             d="M4 2 20 12 12.5 13.5 9 21Z"
             fill="#fff"
-            stroke="#0b241b"
+            stroke="#0f0f0f"
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
@@ -187,7 +179,7 @@ function ApproveArt() {
 function LimitArt() {
   return (
     <svg viewBox="0 0 240 150" className="size-full" aria-hidden>
-      <path d="M40 122a80 80 0 0 1 160 0" fill="none" stroke="#2a4c3c" strokeWidth="20" />
+      <path d="M40 122a80 80 0 0 1 160 0" fill="none" stroke="#333333" strokeWidth="20" />
       <path d="M169 59a80 80 0 0 1 31 63" fill="none" stroke="#d95f38" strokeWidth="20" />
       <g
         className="animate-[needle_5s_ease-in-out_infinite]"
@@ -209,11 +201,11 @@ function FilesArt() {
       {["Claude Code", "Codex", "Cursor"].map((name, i) => (
         <div key={name} className="flex items-center justify-between">
           {name}
-          <span className="h-6 w-[60px] bg-turf-950 p-1">
+          <span className="h-6 w-[60px] bg-night-950 p-1">
             <span
               className={cn(
                 "block h-4 w-4 bg-bulb",
-                i === 0 ? "animate-[switch_5s_ease-in-out_infinite]" : "bg-turf-600",
+                i === 0 ? "animate-[switch_5s_ease-in-out_infinite]" : "bg-night-600",
               )}
             />
           </span>
@@ -226,21 +218,21 @@ function FilesArt() {
 function RecordArt() {
   return (
     <svg viewBox="0 0 240 150" className="size-full" aria-hidden>
-      <rect x="35" y="25" width="170" height="104" rx="6" fill="#2a4c3c" />
-      <path d="M85 98H155" stroke="#0b241b" strokeWidth="5" />
+      <rect x="35" y="25" width="170" height="104" rx="6" fill="#333333" />
+      <path d="M85 98H155" stroke="#0f0f0f" strokeWidth="5" />
       {[85, 155].map((x) => (
         <g
           key={x}
           className="animate-[reel_5s_linear_infinite]"
           style={{ transformOrigin: `${x}px 72px` }}
         >
-          <circle cx={x} cy="72" r="27" fill="#0b241b" />
+          <circle cx={x} cy="72" r="27" fill="#0f0f0f" />
           <path
             d={`M${x} 50V94M${x - 19} 61 ${x + 19} 83M${x - 19} 83 ${x + 19} 61`}
             stroke="#ffc64a"
             strokeWidth="5"
           />
-          <circle cx={x} cy="72" r="8" fill="#f3f7ec" />
+          <circle cx={x} cy="72" r="8" fill="#f7f6f3" />
         </g>
       ))}
     </svg>

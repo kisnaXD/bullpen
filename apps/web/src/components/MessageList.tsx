@@ -102,7 +102,7 @@ export function MessageList() {
                 data-index={row.index}
                 ref={virtualizer.measureElement}
                 className={cn(
-                  "absolute top-0 left-0 w-full transition-colors duration-700",
+                  "absolute top-0 left-0 w-full transition-[background-color] duration-700",
                   flash === message.seq && "bg-signal/15",
                 )}
                 style={{ transform: `translateY(${row.start}px)` }}

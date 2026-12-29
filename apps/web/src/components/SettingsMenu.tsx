@@ -15,6 +15,7 @@ import { useBullpen, useReadOnly } from "../store.ts";
 import { CharterDialog } from "./CharterDialog.tsx";
 import { DevicesDialog } from "./DevicesDialog.tsx";
 import { Menu, MenuItem } from "./Menu.tsx";
+import { ThemePicker } from "./Theme.tsx";
 
 const AccountButton = lazy(() =>
   import("./Accounts.tsx").then((module) => ({ default: module.AccountButton })),
@@ -75,6 +76,8 @@ export function SettingsMenu() {
               };
               return (
                 <>
+                  <ThemePicker />
+                  <hr className="my-1.5 border-line" />
                   <MenuItem
                     icon={<ScrollText />}
                     title="Charter"

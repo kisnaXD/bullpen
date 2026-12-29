@@ -37,7 +37,8 @@ export interface Replay {
   speed: ReplaySpeed;
 }
 
-export type PanelTab = "approvals" | "tasks" | "decisions" | "files";
+/** What fills the main area. */
+export type Page = "chat" | "approvals" | "tasks" | "decisions" | "files";
 
 interface State {
   phase: Phase;
@@ -70,8 +71,9 @@ interface State {
   approvals: Approval[];
   /** Today's metered traffic, keyed by handle. */
   usage: Record<string, Usage>;
-  /** Right-hand coordination panel. */
-  panel: { open: boolean; tab: PanelTab; focusTask: number | null };
+  page: Page;
+  /** The task to scroll to and highlight on the tasks page. */
+  focusTask: number | null;
   /** Artifact shown in the viewer dialog, by id. */
   viewing: string | null;
   /** Thread shown in the thread dialog, by root (or any) message seq. */
@@ -96,8 +98,7 @@ interface State {
   stopReplay: () => void;
   apply: (event: HubEvent) => void;
   setCharter: (charter: string) => void;
-  showPanel: (tab: PanelTab, focusTask?: number | null) => void;
-  togglePanel: () => void;
+  showPage: (page: Page, focusTask?: number | null) => void;
   view: (artifactId: string | null) => void;
   openThread: (seq: number | null) => void;
   openSearch: (open: boolean) => void;
@@ -125,7 +126,7 @@ let olderPage: { api: Api; done: Promise<void> } | null = null;
 /** Tells you, while the tab is in the background, when an agent needs you. */
 const attention = new Attention((target) => {
   const state = useBullpen.getState();
-  if (target.kind === "approvals") state.showPanel("approvals");
+  if (target.kind === "approvals") state.showPage("approvals");
   else state.jumpTo(target.seq, target.thread);
 });
 
@@ -150,11 +151,8 @@ export const useBullpen = create<State>()((set, get) => ({
   artifacts: [],
   approvals: [],
   usage: {},
-  panel: {
-    open: typeof window !== "undefined" && window.matchMedia("(min-width: 1280px)").matches,
-    tab: "tasks",
-    focusTask: null,
-  },
+  page: "chat",
+  focusTask: null,
   viewing: null,
   threadOpen: null,
   searchOpen: false,
@@ -202,6 +200,7 @@ export const useBullpen = create<State>()((set, get) => ({
     set({
       source: "file",
       exportedAt: data.exportedAt,
+      page: "chat",
       threadOpen: null,
       viewing: null,
       searchOpen: false,
@@ -248,7 +247,7 @@ export const useBullpen = create<State>()((set, get) => ({
       await get().loadOlder(REPLAY_PAGE);
       if (get().api !== api || get().history.error !== null) return;
     }
-    set({ replay: { cursor: 0, playing: true, speed: 5 } });
+    set({ page: "chat", replay: { cursor: 0, playing: true, speed: 5 } });
   },
 
   setReplay: (patch) =>
@@ -261,9 +260,7 @@ export const useBullpen = create<State>()((set, get) => ({
   setCharter: (charter) =>
     set((state) => (state.room === null ? state : { room: { ...state.room, charter } })),
 
-  showPanel: (tab, focusTask = null) => set({ panel: { open: true, tab, focusTask } }),
-
-  togglePanel: () => set((state) => ({ panel: { ...state.panel, open: !state.panel.open } })),
+  showPage: (page, focusTask = null) => set({ page, focusTask }),
 
   view: (viewing) => set({ viewing }),
 
@@ -279,7 +276,7 @@ export const useBullpen = create<State>()((set, get) => ({
         state.replay !== null && index >= state.replay.cursor
           ? { ...state.replay, cursor: index + 1, playing: false }
           : state.replay;
-      return { searchOpen: false, replay, focus: { seq, at: Date.now() } };
+      return { page: "chat", searchOpen: false, replay, focus: { seq, at: Date.now() } };
     }),
 }));
 

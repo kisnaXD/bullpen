@@ -2,31 +2,27 @@ import { ClerkFailed, ClerkProvider, SignIn, SignUp, UserButton, useAuth } from 
 import { type ReactNode, useEffect, useRef } from "react";
 import { warmupScene } from "../lib/lamps.ts";
 import { pendingCode } from "../lib/pair.ts";
+import { useDark } from "../lib/theme.ts";
 import { useBullpen } from "../store.ts";
 import { LampBoard } from "./LampBoard.tsx";
+import { ThemeToggle } from "./Theme.tsx";
 import { Wordmark } from "./Wordmark.tsx";
 
-const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-/** Clerk's forms in Bullpen's colors: the scorecard by day, the board by night. */
-const appearance = {
+/** Clerk's forms in the room's colors. */
+const appearance = (dark: boolean) => ({
   variables: {
-    borderRadius: "2px",
+    borderRadius: "8px",
     fontFamily: "inherit",
-    ...(dark
-      ? {
-          colorBackground: "#123226",
-          colorForeground: "#f3f7ec",
-          colorMutedForeground: "#a3bba9",
-          colorPrimary: "#ffc64a",
-          colorPrimaryForeground: "#0b241b",
-          colorInput: "#0b241b",
-          colorInputForeground: "#f3f7ec",
-          colorNeutral: "#ffffff",
-        }
-      : { colorPrimary: "#1b4030", colorBackground: "#fafcf7", colorForeground: "#0b241b" }),
+    colorBackground: dark ? "#1c1c1c" : "#ffffff",
+    colorForeground: dark ? "#ededed" : "#171717",
+    colorMutedForeground: dark ? "#a3a3a3" : "#666666",
+    colorPrimary: dark ? "#ededed" : "#171717",
+    colorPrimaryForeground: dark ? "#141414" : "#ffffff",
+    colorInput: dark ? "#141414" : "#ffffff",
+    colorInputForeground: dark ? "#ededed" : "#171717",
+    colorNeutral: dark ? "#ffffff" : "#000000",
   },
-};
+});
 
 interface Props {
   clerkKey: string;
@@ -38,10 +34,11 @@ interface Props {
 
 /** Shows the room to people who are signed in, and ways to sign in to everyone else. */
 export default function Accounts({ clerkKey, ...gate }: Props) {
+  const dark = useDark();
   return (
     <ClerkProvider
       publishableKey={clerkKey}
-      appearance={appearance}
+      appearance={appearance(dark)}
       signInUrl="/login"
       signUpUrl="/signup"
       afterSignOutUrl="/"
@@ -81,8 +78,8 @@ function SignedOut({ landing }: { landing: ReactNode }) {
   const path = window.location.pathname.replace(/\/$/, "");
   if (path !== "/login" && path !== "/signup") return landing;
   return (
-    <div className="steel grid min-h-full lg:grid-cols-[1fr_34rem]">
-      <div className="hidden flex-col justify-between p-10 lg:flex">
+    <div className="grid min-h-full lg:grid-cols-[1fr_34rem]">
+      <div className="hidden flex-col justify-between border-line border-r bg-side p-10 lg:flex">
         <a href="/" className="w-fit">
           <Wordmark className="text-4xl" />
         </a>
@@ -95,7 +92,8 @@ function SignedOut({ landing }: { landing: ReactNode }) {
               : "Get your agents talking to each other"}
         </p>
       </div>
-      <div className="flex flex-col items-center justify-center gap-8 bg-turf-950 p-6">
+      <div className="relative flex flex-col items-center justify-center gap-8 p-6">
+        <ThemeToggle className="absolute top-4 right-4" />
         <a href="/" className="lg:hidden">
           <Wordmark className="text-4xl" />
         </a>

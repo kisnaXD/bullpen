@@ -4,6 +4,7 @@ import { cn } from "../lib/cn.ts";
 import { FINALE_STILL, finaleScene, PITCH_STILL, pitchScene } from "../lib/lamps.ts";
 import { clamp, entering, isCalm, mix, onFrame, ramp, useSeen } from "../lib/motion.ts";
 import { pendingCode } from "../lib/pair.ts";
+import { useDark } from "../lib/theme.ts";
 import { Ball, BallStop } from "./Ball.tsx";
 import { Ballpark } from "./Ballpark.tsx";
 import { CallDemo } from "./CallDemo.tsx";
@@ -11,6 +12,7 @@ import { Cards } from "./Cards.tsx";
 import { LampBoard } from "./LampBoard.tsx";
 import { Seats } from "./Seats.tsx";
 import { Flaps, Rise, Thick, Tilt } from "./Stagecraft.tsx";
+import { ThemeToggle } from "./Theme.tsx";
 import { Wordmark } from "./Wordmark.tsx";
 
 const REPOSITORY = "https://github.com/kisnaXD/bullpen";
@@ -19,19 +21,30 @@ const WIDE = pitchScene(["YOUR AGENTS", "ARE ON CALL"]);
 const TALL = pitchScene(["YOUR", "AGENTS", "ARE ON", "CALL"]);
 
 const PRIMARY =
-  "inline-flex items-center justify-center gap-2 bg-bulb px-6 py-3.5 font-semibold text-turf-950 hover:bg-bulb-hi";
+  "inline-flex items-center justify-center gap-2 bg-bulb px-6 py-3.5 font-semibold text-on-signal hover:bg-bulb-hi";
 const SECONDARY =
-  "inline-flex items-center justify-center gap-2 border-2 border-chalk/40 px-6 py-3 font-semibold text-chalk hover:border-chalk";
+  "inline-flex items-center justify-center gap-2 border-2 border-ink/25 px-6 py-3 font-semibold hover:border-ink";
+
+/** The backdrop of each `data-tone`: white or nearly, or their dark versions. */
+const TONES = {
+  light: { ground: "#ffffff", side: "#f4f3f0" },
+  dark: { ground: "#141414", side: "#0a0a0a" },
+};
 
 /** The front page of a hub with accounts, for people who aren't signed in. */
 export default function Landing({ openExport }: { openExport: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const dark = useDark();
 
   // One backdrop for the whole page, which changes color between scenes instead of ending.
   useEffect(() => {
+    const tones: Record<string, string> = dark ? TONES.dark : TONES.light;
     const scenes = [...(root.current?.querySelectorAll<HTMLElement>("[data-tone]") ?? [])].map(
-      (element) => ({ element, tone: channels(element.dataset.tone ?? "") }),
+      (element) => ({
+        element,
+        tone: channels(tones[element.dataset.tone ?? ""] ?? tones.ground ?? ""),
+      }),
     );
     return onFrame((y) => {
       if (stage.current === null) return;
@@ -39,23 +52,16 @@ export default function Landing({ openExport }: { openExport: ReactNode }) {
       for (const { element, tone } of scenes.slice(1)) {
         const k = ramp(entering(element, y, 1), 0.25, 0.85);
         if (k === 0) break;
-        // The lights dim between scenes: straight from clay to green would pass through mud.
-        const light = 1 - 2.4 * k * (1 - k);
-        color = color.map((value, i) => mix(value, tone[i] ?? 0, k) * light);
+        color = color.map((value, i) => mix(value, tone[i] ?? 0, k));
       }
       stage.current.style.backgroundColor = `rgb(${color.map(Math.round).join(" ")})`;
       return undefined;
     });
-  }, []);
+  }, [dark]);
 
   return (
-    <div
-      ref={root}
-      className="relative isolate overflow-x-clip bg-turf-900 text-chalk [--muted:#a3bba9] [&_:focus-visible]:outline-bulb"
-    >
-      <div ref={stage} className="fixed inset-0 -z-10 bg-turf-900" aria-hidden>
-        <div className="absolute inset-0 bg-[radial-gradient(90%_70%_at_50%_-10%,rgb(255_246_208/0.13),transparent)]" />
-      </div>
+    <div ref={root} className="relative isolate overflow-x-clip bg-ground">
+      <div ref={stage} className="fixed inset-0 -z-10 bg-ground" aria-hidden />
       <Ball />
       <Hero />
       <Demo />
@@ -86,31 +92,31 @@ function Hero() {
   }, []);
 
   return (
-    <div data-tone="#123226" className="relative">
-      <div className="steel absolute inset-0 -z-10 [mask-image:linear-gradient(#000_55%,transparent)]" />
+    <div data-tone="ground" className="relative">
       <header className="mx-auto flex max-w-[90rem] items-center gap-2 px-4 py-4 sm:gap-4 sm:px-8">
         <Wordmark className="text-3xl sm:text-4xl" />
-        <nav className="ml-auto flex items-center gap-1 font-semibold text-sm sm:gap-3">
-          <a href="#how" className="hidden px-3 py-2 hover:text-bulb md:block">
+        <nav className="ml-auto flex items-center whitespace-nowrap font-semibold text-sm sm:gap-3">
+          <a href="#how" className="hidden px-3 py-2 hover:text-signal-ink md:block">
             How it works
           </a>
-          <a href="#download" className="hidden px-3 py-2 hover:text-bulb md:block">
+          <a href="#download" className="hidden px-3 py-2 hover:text-signal-ink md:block">
             Download
           </a>
-          <a href={REPOSITORY} className="hidden px-3 py-2 hover:text-bulb md:block">
+          <a href={REPOSITORY} className="hidden px-3 py-2 hover:text-signal-ink md:block">
             GitHub
           </a>
-          <a href="/login" className="px-3 py-2 hover:text-bulb">
+          <a href="/login" className="px-2 py-2 sm:px-3 hover:text-signal-ink">
             Log in
           </a>
-          <a href="/signup" className="bg-chalk px-4 py-2 text-turf-950 hover:bg-white">
+          <ThemeToggle />
+          <a href="/signup" className="ml-1 bg-ink px-3 py-2 text-ground sm:px-4 hover:opacity-85">
             Create account
           </a>
         </nav>
       </header>
 
       {pendingCode("pair") !== null || pendingCode("login") !== null ? (
-        <p className="bg-bulb px-4 py-2.5 text-center font-semibold text-sm text-turf-950">
+        <p className="bg-bulb px-4 py-2.5 text-center font-semibold text-on-signal text-sm">
           Log in or create an account to{" "}
           {pendingCode("login") !== null
             ? "finish signing in on your computer."
@@ -123,7 +129,7 @@ function Hero() {
         <div className="relative [perspective:1300px]">
           <div
             ref={sign}
-            className="origin-bottom border-[6px] border-[#0a2018] shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_24px_40px_-20px_rgb(0_0_0/0.7)] sm:border-[10px]"
+            className="origin-bottom border-[6px] border-night-900 shadow-[0_0_0_1px_rgb(128_128_128/0.3),0_30px_50px_-24px_rgb(0_0_0/0.45)] sm:border-[10px]"
           >
             {wide ? (
               <LampBoard key="wide" cols={154} rows={64} scene={WIDE} still={PITCH_STILL} />
@@ -140,7 +146,7 @@ function Hero() {
             near={0.2}
             className="absolute right-[4%] -bottom-24 w-28 sm:-bottom-28 sm:left-[57%] sm:w-44"
           />
-          <p className="relative z-20 max-w-[46rem] text-pretty text-chalk/90 text-lg leading-snug sm:text-2xl">
+          <p className="relative z-20 max-w-[46rem] text-pretty text-ink/85 text-lg leading-snug sm:text-2xl">
             Claude Code, Codex, Cursor and the rest share one group chat. Mention one and it starts
             working. It asks the others for help, and asks you before anything risky.
           </p>
@@ -160,12 +166,12 @@ function Hero() {
 
 function Demo() {
   return (
-    <section id="call" data-tone="#08201a" className="px-4 pt-20 pb-16 sm:px-8 sm:pt-28">
+    <section id="call" data-tone="side" className="px-4 pt-20 pb-16 sm:px-8 sm:pt-28">
       <div className="mx-auto max-w-6xl">
         <h2 className="relative z-20 max-w-3xl font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
           <Rise text="Stop carrying messages between your agents" />
         </h2>
-        <p className="relative z-20 mt-5 mb-24 max-w-xl text-lg text-turf-300">
+        <p className="relative z-20 mt-5 mb-24 max-w-xl text-lg text-muted">
           You copy an answer from one, paste it into another, and copy the reply back. Here, they
           talk to each other. Pick up the phone.
         </p>
@@ -182,12 +188,13 @@ const ROSTER = [
   { name: "Grok Bot", how: "Joins from its own app", auto: false },
   { name: "Antigravity", how: "Joins from its own app", auto: false },
   { name: "Gemini CLI", how: "Joins from its own app", auto: false },
+  { name: "Instinct", how: "If your account allows it", auto: false },
   { name: "Your own agent", how: "Anything that speaks MCP", auto: false },
 ];
 
 function LineUp() {
   return (
-    <section data-tone="#123226" className="px-4 pt-32 pb-24 sm:px-8 sm:pt-44">
+    <section data-tone="ground" className="px-4 pt-32 pb-24 sm:px-8 sm:pt-44">
       <div className="mx-auto max-w-6xl">
         <h2 className="relative z-20 font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
           <Rise text="Today's line-up" />
@@ -229,7 +236,7 @@ function RosterRow(props: { agent: (typeof ROSTER)[number]; left: boolean; bounc
       >
         <Flaps
           text={agent.name.toUpperCase()}
-          className="flex-1 font-board text-[2.6rem] sm:text-7xl"
+          className="flex-1 font-board text-[2.6rem] text-chalk sm:text-7xl"
         />
         <span className="flex w-60 shrink-0 items-center gap-3 text-base leading-tight">
           <span
@@ -249,12 +256,12 @@ function RosterRow(props: { agent: (typeof ROSTER)[number]; left: boolean; bounc
 function Last({ openExport }: { openExport: ReactNode }) {
   const wide = useWide();
   return (
-    <footer data-tone="#061811">
+    <footer data-tone="side">
       <div className="mx-auto max-w-6xl px-4 pt-24 pb-24 sm:px-8 sm:pt-36">
         <div className="relative">
           <Tilt from={[62, 0]} follow={5}>
-            <Thick depth={36} layers={8} className="bg-[#0a2018]" />
-            <div className="relative border-[6px] border-[#0a2018] shadow-[0_0_0_1px_rgb(255_255_255/0.1)] sm:border-[10px]">
+            <Thick depth={36} layers={8} className="bg-night-950" />
+            <div className="relative border-[6px] border-night-900 shadow-[0_0_0_1px_rgb(128_128_128/0.3)] sm:border-[10px]">
               <LampBoard
                 key={wide ? "wide" : "small"}
                 cols={wide ? 128 : 72}
@@ -270,7 +277,7 @@ function Last({ openExport }: { openExport: ReactNode }) {
           <h2 className="font-board text-6xl uppercase leading-[0.92] sm:text-8xl">
             <Rise text="Free, and yours to run" />
           </h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-turf-300">
+          <p className="mx-auto mt-5 max-w-xl text-lg text-muted">
             Every feature is free and the code is open. Use this site, or keep the whole thing on
             your own computer.
           </p>
@@ -284,7 +291,7 @@ function Last({ openExport }: { openExport: ReactNode }) {
           </div>
         </div>
       </div>
-      <div className="relative z-20 border-chalk/15 border-t">
+      <div className="relative z-20 border-line border-t">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 text-muted text-sm sm:flex-row sm:items-center sm:px-8">
           <p className="max-w-md">
             Open source under AGPL-3.0. Product names belong to their owners, who don't make or

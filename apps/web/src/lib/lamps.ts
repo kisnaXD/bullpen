@@ -166,7 +166,7 @@ function lampSprite(size: number, brightness: number): HTMLCanvasElement {
   const ctx = canvas.getContext("2d");
   if (ctx === null) return canvas;
   const c = size / 2;
-  ctx.fillStyle = "#071a12";
+  ctx.fillStyle = "#0f0f0f";
   ctx.fillRect(0, 0, size, size);
   const disc = (radius: number, fill: string | CanvasGradient, alpha: number) => {
     ctx.globalAlpha = alpha;
@@ -175,7 +175,7 @@ function lampSprite(size: number, brightness: number): HTMLCanvasElement {
     ctx.arc(c, c, radius, 0, Math.PI * 2);
     ctx.fill();
   };
-  disc(size * 0.36, "#12352a", 1);
+  disc(size * 0.36, "#262626", 1);
   if (brightness > 0) {
     const lit = ctx.createRadialGradient(c * 0.9, c * 0.85, 0, c, c, size * 0.46);
     lit.addColorStop(0, brightness > 0.6 ? "#fff7dc" : "#ffd98a");

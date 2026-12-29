@@ -14,7 +14,6 @@ import { useBullpen, useReadOnly } from "../store.ts";
 import { ArtifactDialog } from "./ArtifactDialog.tsx";
 import { CharterDialog } from "./CharterDialog.tsx";
 import { Composer } from "./Composer.tsx";
-import { CoordinationPanel } from "./CoordinationPanel.tsx";
 import { LoginDialog } from "./LoginDialog.tsx";
 import { MessageList } from "./MessageList.tsx";
 import { BUTTON_CLASS } from "./Modal.tsx";
@@ -23,6 +22,7 @@ import { ReplayBar } from "./ReplayBar.tsx";
 import { SearchDialog } from "./SearchDialog.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import { ThreadDialog } from "./ThreadDialog.tsx";
+import { PAGE_TITLES, WorkPage } from "./WorkPage.tsx";
 
 // Loaded only on a hub with accounts: a local hub never downloads any of Clerk.
 const Accounts = lazy(() => import("./Accounts.tsx"));
@@ -139,16 +139,22 @@ function Room() {
 
 function Workspace() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const chatting = useBullpen((s) => s.page === "chat");
   useSearchShortcut();
   return (
     <div className="flex h-full">
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <main className="flex min-w-0 flex-1 flex-col">
         <RoomHeader onMenu={() => setMenuOpen(true)} />
-        <MessageList />
-        <Footer />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {/* Kept in place under the other pages, with its scroll position and any draft. */}
+          <div className={cn("flex min-h-0 flex-1 flex-col", !chatting && "invisible")}>
+            <MessageList />
+            <Footer />
+          </div>
+          <WorkPage />
+        </div>
       </main>
-      <CoordinationPanel />
       <ArtifactDialog />
       <ThreadDialog />
       <SearchDialog />
@@ -185,13 +191,13 @@ function useSearchShortcut() {
   }, [openSearch]);
 }
 
-/** One quiet line: what the room is for, and what is waiting for you. */
+/** One quiet line: what the room is for, or which page this is, and what is waiting for you. */
 function RoomHeader({ onMenu }: { onMenu: () => void }) {
   const charter = useBullpen((s) => s.room?.charter ?? "");
   const connection = useBullpen((s) => s.connection);
   const pending = useBullpen((s) => s.approvals.filter((a) => a.status === "pending").length);
-  const panelOpen = useBullpen((s) => s.panel.open);
-  const showPanel = useBullpen((s) => s.showPanel);
+  const page = useBullpen((s) => s.page);
+  const showPage = useBullpen((s) => s.showPage);
   const readOnly = useReadOnly();
   const [editing, setEditing] = useState(false);
   return (
@@ -204,25 +210,29 @@ function RoomHeader({ onMenu }: { onMenu: () => void }) {
       >
         <MenuIcon className="size-5" />
       </button>
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        disabled={readOnly}
-        className="min-w-0 truncate rounded-ui px-1.5 py-1 text-left text-muted text-sm enabled:hover:text-ink"
-        title="Charter: standing instructions every agent gets when it joins"
-      >
-        {charter || (readOnly ? "" : "Say what this room is for")}
-      </button>
+      {page === "chat" ? (
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          disabled={readOnly}
+          className="min-w-0 truncate rounded-ui px-1.5 py-1 text-left text-muted text-sm enabled:hover:text-ink"
+          title="Charter: standing instructions every agent gets when it joins"
+        >
+          {charter || (readOnly ? "" : "Say what this room is for")}
+        </button>
+      ) : (
+        <h2 className="px-1.5 font-semibold">{PAGE_TITLES[page]}</h2>
+      )}
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {connection === "reconnecting" ? (
           <span className="flex items-center gap-1.5 text-muted text-xs">
             <LoaderCircle className="size-3 animate-spin" aria-hidden /> Reconnecting
           </span>
         ) : null}
-        {pending > 0 && !readOnly && !panelOpen ? (
+        {pending > 0 && !readOnly && page !== "approvals" ? (
           <button
             type="button"
-            onClick={() => showPanel("approvals")}
+            onClick={() => showPage("approvals")}
             className="rounded-full bg-signal px-3 py-1 font-semibold text-on-signal text-xs hover:opacity-85"
           >
             {pending} waiting for you

@@ -230,14 +230,18 @@ function listenToPage(): void {
     save({ last: null });
     show(null);
   });
+  handle("theme", (theme: Settings["theme"]) => {
+    nativeTheme.themeSource = theme;
+    if (theme !== settings.theme) save({ theme });
+  });
   handle("refused", refused);
   handle("connect", connect);
 }
 
 const stripColors = () =>
   nativeTheme.shouldUseDarkColors
-    ? { color: "#0c0f0e", symbolColor: "#95a19a", height: STRIP_HEIGHT }
-    : { color: "#f5f7f5", symbolColor: "#5c6962", height: STRIP_HEIGHT };
+    ? { color: "#0c0c0c", symbolColor: "#a3a3a3", height: STRIP_HEIGHT }
+    : { color: "#f7f7f6", symbolColor: "#666666", height: STRIP_HEIGHT };
 
 function openWindow(): void {
   const created = new BrowserWindow({
@@ -247,7 +251,7 @@ function openWindow(): void {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#111513" : "#ffffff",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#141414" : "#ffffff",
     titleBarStyle: "hidden",
     ...(process.platform !== "darwin" && { titleBarOverlay: stripColors() }),
     webPreferences: { preload: join(here, "preload.cjs"), sandbox: true, contextIsolation: true },
@@ -316,6 +320,7 @@ function run(): void {
 
   void app.whenReady().then(async () => {
     settings = readSettings(settingsPath());
+    nativeTheme.themeSource = settings.theme;
     if (settings.last === "hosted") room = await hostedRoom();
     resume = settings.last === "local";
 

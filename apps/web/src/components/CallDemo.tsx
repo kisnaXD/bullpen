@@ -217,27 +217,24 @@ export function CallDemo() {
       <Tilt className="relative z-20 min-w-0" rest={[0, -3]} from={[48, -14]} follow={4}>
         <span
           aria-hidden
-          className="absolute inset-0 bg-[#cfd8c8]"
+          className="absolute inset-0 bg-soft shadow-[0_30px_60px_-30px_rgb(0_0_0/0.4)] ring-1 ring-line"
           style={{ transform: "translate3d(10px, 10px, -24px) rotateZ(0.8deg)" }}
         />
         <span
           aria-hidden
-          className="absolute inset-0 bg-[#e2e8dc]"
+          className="absolute inset-0 bg-side ring-1 ring-line"
           style={{ transform: "translate3d(5px, 5px, -12px) rotateZ(-0.5deg)" }}
         />
-        <div
-          ref={board}
-          className="relative min-w-0 scroll-mt-4 bg-paper text-turf-950 [--muted:#547060] [--rule:#d5e1d3]"
-        >
-          <div className="grid grid-cols-3 border-turf-900 border-b-2">
+        <div ref={board} className="relative min-w-0 scroll-mt-4 bg-raised ring-1 ring-line">
+          <div className="grid grid-cols-3 border-ink border-b-2">
             {AGENTS.map((agent) => (
               <div
                 key={agent}
-                className="flex flex-col items-center gap-1 border-turf-900/25 border-l px-2 py-3 first:border-l-0 sm:flex-row sm:gap-3 sm:px-4"
+                className="flex flex-col items-center gap-1 border-line border-l px-2 py-3 first:border-l-0 sm:flex-row sm:gap-3 sm:px-4"
               >
                 <Diamond
                   bases={bases[agent]}
-                  className={cn("size-9", bases[agent] === 4 ? "text-clay" : "text-turf-900")}
+                  className={cn("size-9", bases[agent] === 4 ? "text-clay" : "text-ink")}
                 />
                 <span className="text-center font-board text-xl uppercase leading-none sm:text-left sm:text-2xl">
                   {CAST[agent].displayName}
@@ -262,9 +259,9 @@ export function CallDemo() {
               <li
                 // biome-ignore lint/suspicious/noArrayIndexKey: plays are only ever added.
                 key={`${call}-${i}`}
-                className="flex animate-play border-[var(--rule)] border-b"
+                className="flex animate-play border-line border-b"
               >
-                <span className="flex w-12 shrink-0 justify-center border-clay/40 border-r pt-4 font-board text-2xl text-turf-400 leading-none">
+                <span className="flex w-12 shrink-0 justify-center border-clay/40 border-r pt-4 font-board text-2xl text-faint leading-none">
                   {i + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 gap-3 px-4 py-3.5">
@@ -308,14 +305,14 @@ function Ask(props: {
       <button
         type="button"
         onClick={() => props.onAnswer("yes")}
-        className="bg-turf-900 px-4 py-2 font-semibold text-chalk text-sm hover:bg-turf-700"
+        className="bg-ink px-4 py-2 font-semibold text-ground text-sm hover:opacity-85"
       >
         Approve
       </button>
       <button
         type="button"
         onClick={() => props.onAnswer("no")}
-        className="border-2 border-turf-900 px-4 py-1.5 font-semibold text-sm hover:bg-turf-100"
+        className="border-2 border-ink px-4 py-1.5 font-semibold text-sm hover:bg-soft"
       >
         Deny
       </button>
@@ -384,9 +381,9 @@ function Phone(props: {
                   type="button"
                   onClick={() => onPick(i)}
                   aria-pressed={call === i}
-                  className="solid flex w-full items-center gap-3 rounded-md bg-chalk px-3 py-3 text-left font-semibold text-[0.9375rem] text-turf-950 leading-tight transition-transform duration-200 [transform:translateZ(16px)] hover:bg-white hover:[transform:translateZ(24px)] active:[transform:translateZ(3px)] aria-pressed:[transform:translateZ(4px)]"
+                  className="solid flex w-full items-center gap-3 rounded-md bg-chalk px-3 py-3 text-left font-semibold text-[0.9375rem] text-night-950 leading-tight transition-transform duration-200 [transform:translateZ(16px)] hover:bg-white hover:[transform:translateZ(24px)] active:[transform:translateZ(3px)] aria-pressed:[transform:translateZ(4px)]"
                 >
-                  <Thick depth={12} layers={4} className="rounded-md bg-[#aab6a4]" />
+                  <Thick depth={12} layers={4} className="rounded-md bg-[#b8b4ab]" />
                   <span
                     className={cn(
                       "size-3 shrink-0 rounded-full",
@@ -401,7 +398,7 @@ function Phone(props: {
           </ul>
         </div>
       </Tilt>
-      <p className="relative z-20 mt-10 text-center text-sm text-turf-300">
+      <p className="relative z-20 mt-10 text-center text-sm text-muted">
         A scripted example. The last answer is yours.
       </p>
     </div>
@@ -438,7 +435,7 @@ function Handset({ front, lift }: { front: boolean; lift: number }) {
 function withCode(text: string) {
   return text.split("`").map((part, i) =>
     i % 2 === 1 ? (
-      <code key={part} className="bg-turf-100 px-1 font-mono text-[0.85em]">
+      <code key={part} className="bg-soft px-1 font-mono text-[0.85em]">
         {part}
       </code>
     ) : (

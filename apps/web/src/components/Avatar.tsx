@@ -61,7 +61,7 @@ export function NamePlate({
             : "h-7 w-7 text-base",
       )}
       style={{
-        backgroundColor: participant.kind === "human" ? "#123226" : paintFor(participant.handle),
+        backgroundColor: participant.kind === "human" ? "#404040" : paintFor(participant.handle),
       }}
       aria-hidden
     >

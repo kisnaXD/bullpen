@@ -152,16 +152,16 @@ function ThreadLink({ seq }: { seq: number }) {
 
 const CHIP = "rounded-[5px] border border-line px-1.5 py-px font-mono text-[0.6875rem] text-muted";
 
-/** A ref under a message. Tasks and approvals open the board; artifacts open the viewer. */
+/** A ref under a message. Tasks and approvals open their page; artifacts open the viewer. */
 function RefChip({ value }: { value: string }) {
-  const showPanel = useBullpen((s) => s.showPanel);
+  const showPage = useBullpen((s) => s.showPage);
   const view = useBullpen((s) => s.view);
   const openThread = useBullpen((s) => s.openThread);
   const ref = parseRef(value);
   if (ref === null || ref.type === "message") return <span className={CHIP}>{value}</span>;
   const open = () => {
-    if (ref.type === "task") showPanel("tasks", ref.id);
-    else if (ref.type === "approval") showPanel("approvals");
+    if (ref.type === "task") showPage("tasks", ref.id);
+    else if (ref.type === "approval") showPage("approvals");
     else if (ref.type === "thread") openThread(ref.seq);
     else view(ref.id);
   };

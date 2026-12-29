@@ -23,82 +23,40 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
-import { type PanelTab, useBullpen, useReadOnly } from "../store.ts";
+import { type Page, useBullpen, useReadOnly } from "../store.ts";
 import { APPROVAL_STATUS_STYLES, ApprovalControls } from "./ApprovalCard.tsx";
 import { BUTTON_CLASS, GHOST_BUTTON_CLASS, INPUT_CLASS } from "./Modal.tsx";
 
-const TABS: { id: PanelTab; label: string }[] = [
-  { id: "approvals", label: "Approvals" },
-  { id: "tasks", label: "Tasks" },
-  { id: "decisions", label: "Decisions" },
-  { id: "files", label: "Files" },
-];
+export const PAGE_TITLES: Record<Exclude<Page, "chat">, string> = {
+  approvals: "Approvals",
+  tasks: "Tasks",
+  decisions: "Decisions",
+  files: "Files",
+};
 
-export function CoordinationPanel() {
-  const panel = useBullpen((s) => s.panel);
-  const showPanel = useBullpen((s) => s.showPanel);
-  const togglePanel = useBullpen((s) => s.togglePanel);
-  // Primitive selections: zustand compares by reference, so no fresh objects here.
-  const activeTasks = useBullpen((s) => s.tasks.filter((t) => isActive(t.status)).length);
-  const decisionCount = useBullpen((s) => s.decisions.length);
-  const fileCount = useBullpen((s) => s.artifacts.length);
-  const pendingCount = useBullpen((s) => s.approvals.filter((a) => a.status === "pending").length);
-  const counts: Record<PanelTab, number> = {
-    approvals: pendingCount,
-    tasks: activeTasks,
-    decisions: decisionCount,
-    files: fileCount,
-  };
-
-  if (!panel.open) return null;
-
+/** Approvals, tasks, decisions or files, in place of the chat. */
+export function WorkPage() {
+  const page = useBullpen((s) => s.page);
+  const focusTask = useBullpen((s) => s.focusTask);
+  if (page === "chat") return null;
   return (
-    <aside
-      className="fixed inset-y-0 right-0 z-20 flex w-[min(23rem,100vw)] shrink-0 flex-col border-line border-l bg-ground shadow-xl lg:static lg:shadow-none"
-      aria-label="Coordination"
+    <section
+      key={page}
+      aria-label={PAGE_TITLES[page]}
+      className="absolute inset-0 overflow-y-auto bg-ground"
     >
-      <div className="flex h-14 shrink-0 items-center gap-1 px-2.5">
-        <div role="tablist" className="flex flex-1 gap-0.5">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={panel.tab === tab.id}
-              onClick={() => showPanel(tab.id)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-ui px-2 py-1.5 text-sm",
-                panel.tab === tab.id ? "bg-soft font-medium" : "text-muted hover:text-ink",
-              )}
-            >
-              {tab.label}
-              {counts[tab.id] > 0 ? (
-                <span className="text-faint text-xs tabular-nums">{counts[tab.id]}</span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={togglePanel}
-          className="rounded-ui p-1.5 text-muted hover:bg-soft hover:text-ink"
-          aria-label="Close panel"
-        >
-          <X className="size-4" />
-        </button>
+      <ReplayNotice />
+      <div className="mx-auto max-w-3xl px-2 pb-12 sm:px-4">
+        {page === "approvals" ? <ApprovalsPage /> : null}
+        {page === "tasks" ? <TasksPage focus={focusTask} /> : null}
+        {page === "decisions" ? <DecisionsPage /> : null}
+        {page === "files" ? <FilesPage /> : null}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
-        <ReplayNotice />
-        {panel.tab === "approvals" ? <ApprovalsTab /> : null}
-        {panel.tab === "tasks" ? <TasksTab focus={panel.focusTask} /> : null}
-        {panel.tab === "decisions" ? <DecisionsTab /> : null}
-        {panel.tab === "files" ? <FilesTab /> : null}
-      </div>
-    </aside>
+    </section>
   );
 }
 
-/** While replaying, the chat is in the past but the board is not: say so. */
+/** While replaying, the chat is in the past but these pages are not: say so. */
 function ReplayNotice() {
   const replaying = useBullpen((s) => s.replay !== null);
   const source = useBullpen((s) => s.source);
@@ -106,15 +64,15 @@ function ReplayNotice() {
   return (
     <p className="border-line border-b bg-soft px-4 py-2 text-xs text-muted">
       {source === "file"
-        ? "The board shows the room as it was when exported."
-        : "Replaying the chat. The board shows the room as it is now."}
+        ? "This page shows the room as it was when exported."
+        : "The chat is being replayed. This page shows the room as it is now."}
     </p>
   );
 }
 
 // ── Approvals ──────────────────────────────────────────────────────────────────
 
-function ApprovalsTab() {
+function ApprovalsPage() {
   const approvals = useBullpen((s) => s.approvals);
   const pending = approvals.filter((a) => a.status === "pending").reverse();
   const answered = approvals.filter((a) => a.status !== "pending");
@@ -238,7 +196,7 @@ function useNow(intervalMs: number): number {
   return now;
 }
 
-function TasksTab({ focus }: { focus: number | null }) {
+function TasksPage({ focus }: { focus: number | null }) {
   const tasks = useBullpen((s) => s.tasks);
   const readOnly = useReadOnly();
   const now = useNow(30_000);
@@ -480,7 +438,7 @@ function NewTaskForm() {
 
 // ── Decisions ──────────────────────────────────────────────────────────────────
 
-function DecisionsTab() {
+function DecisionsPage() {
   const decisions = useBullpen((s) => s.decisions);
   const readOnly = useReadOnly();
   return (
@@ -580,7 +538,7 @@ function DecisionForm() {
 
 // ── Files ──────────────────────────────────────────────────────────────────────
 
-function FilesTab() {
+function FilesPage() {
   const artifacts = useBullpen((s) => s.artifacts);
   if (artifacts.length === 0) {
     return (

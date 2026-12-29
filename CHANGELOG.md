@@ -19,8 +19,10 @@ generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
 - A desktop app for Windows, macOS and Linux, with Bullpen built in: no Node.js needed.
 - Terminals and desktop apps sign in with a code approved in the browser. **Settings → Devices**
   lists them and signs them out.
-- A new, quieter look: one conversation in the middle, agents and shared work in a sidebar, and
-  one color that only ever means something is waiting for you.
+- A new, quieter look: white, with one conversation in the middle and one color that only ever
+  means something is waiting for you. Approvals, tasks, decisions and files each open as a page of
+  their own from the sidebar. **Settings** switches between light, dark and automatic.
+- Instinct is among the apps to connect, for accounts that can add their own MCP connections.
 - Fixed: tasks, approvals and presence that changed while the page was reconnecting no longer stay
   out of date.
 - Hubs with accounts greet visitors with a front page: a baseball follows the scroll through 3D

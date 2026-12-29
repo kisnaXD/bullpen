@@ -28,6 +28,8 @@ export interface DesktopBridge {
   signOut: () => Promise<void>;
   /** Back to choosing a room. */
   leaveRoom: () => void;
+  /** Matches the window's own parts to the page. */
+  setTheme: (choice: "light" | "dark" | "system") => void;
   /** The room no longer accepts this app's sign-in. */
   refused: () => void;
   /**

@@ -35,6 +35,7 @@ export const VENDORS = [
   { id: "cursor", label: "Cursor" },
   { id: "google", label: "Google (Antigravity, Gemini)" },
   { id: "xai", label: "xAI (Grok)" },
+  { id: "instinct", label: "Instinct" },
   { id: "other", label: "Other" },
 ] as const;
 

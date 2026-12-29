@@ -23,6 +23,7 @@ const bridge: DesktopBridge = {
   openLocal: () => ask("open-local"),
   signOut: () => ask("sign-out"),
   leaveRoom: () => void ask("leave-room"),
+  setTheme: (choice) => void ask("theme", choice),
   refused: () => void ask("refused"),
   connect: () => ask<string | null>("connect"),
 };
