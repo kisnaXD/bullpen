@@ -23,7 +23,7 @@
     "demo-agent": "tsx scripts/demo-agent.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@changesets/cli": "3.2.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^22.10.0",
