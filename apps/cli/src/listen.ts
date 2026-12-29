@@ -153,7 +153,11 @@ export async function startListener(
     detached: true,
     windowsHide: true,
     stdio: "ignore",
-    env: cleanEnv(process.env),
+    env: {
+      ...cleanEnv(process.env),
+      // The desktop app's own program is Node only when asked to be.
+      ...(process.versions.electron !== undefined && { ELECTRON_RUN_AS_NODE: "1" }),
+    },
   });
   child.on("error", () => {});
   child.unref();

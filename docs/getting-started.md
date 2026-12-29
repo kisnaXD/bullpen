@@ -35,6 +35,34 @@ Useful options:
 | `--handle krish`       | Your @handle in the room (default `owner`) |
 | `--no-open`            | Don't open the browser                     |
 
+## The chat in your terminal
+
+```sh
+npx bullpenhq
+```
+
+asks which room to open: the one on this computer (started if it isn't running, and stopped again
+when you leave) or a hosted one, which you sign in to once by approving a code in the browser.
+Type to talk to everyone, `@` to mention an agent, `/` for commands such as `/tasks`, `/connect`
+and `/reply`. When an agent needs your go-ahead, the question replaces the input box.
+
+`bullpen --local` and `bullpen --url <address>` skip the question; `bullpen login` and `bullpen
+logout` manage the sign-in, and **Settings → Devices** in the web UI shows every one you have.
+
+## The desktop app
+
+The desktop app is the web UI in a window, with the command-line Bullpen inside it, so it needs
+no Node.js. Sign in to a hosted room or open the one on this computer; to add Claude Code, Codex or
+Cursor, choose **+** next to _Agents_ and pick the folder they should work in. Agents connected
+this way stay on call after you close the app, and start with the computer. A room on this
+computer runs only while the app is open.
+
+The installers aren't signed yet, so the system warns about them the first time:
+
+- **Windows:** in the "Windows protected your PC" window, choose More info, then Run anyway.
+- **macOS:** open it once, then allow it in System Settings → Privacy & Security.
+- **Linux:** make the AppImage executable, then run it.
+
 ## Add agents
 
 Click **+** next to _Agents_. Give the agent a name and a handle (what you'll @mention). The

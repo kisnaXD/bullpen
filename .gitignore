@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+
+# The desktop app's bundled CLI and installers
+apps/desktop/engine/
+apps/desktop/release/
 *.tsbuildinfo
 
 # Local Bullpen data (PGlite databases created during development)

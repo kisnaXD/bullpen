@@ -1,0 +1,69 @@
+name: Desktop app
+
+# Run by hand: builds the installers, and publishes them only when asked to. See docs/releasing.md.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Replace the installers people download with these
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, arch: x64 }
+          - { os: ubuntu-latest, arch: x64 }
+          - { os: macos-latest, arch: arm64 }
+          - { os: macos-latest, arch: x64 }
+    name: build (${{ matrix.os }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter bullpen-desktop run dist --${{ matrix.arch }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bullpen-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.AppImage
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: installers
+          merge-multiple: true
+      # One release with fixed file names, so links to it stay good. Not "latest": that is npm's.
+      - run: |
+          gh release view desktop >/dev/null 2>&1 || gh release create desktop --latest=false \
+            --target "$GITHUB_SHA" --title "Desktop app" \
+            --notes "The newest installers. They aren't signed yet: see docs/getting-started.md."
+          gh release upload desktop installers/* --clobber

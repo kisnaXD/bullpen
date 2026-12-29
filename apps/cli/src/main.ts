@@ -1,21 +1,17 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { exportRoom, startHub } from "@bullpenhq/hub";
 import { RunnerError } from "@bullpenhq/runner";
 import pkg from "../package.json" with { type: "json" };
 import { defaultHome } from "./agents-file.ts";
 import { CliError, HELP, parseCommand, UsageError } from "./args.ts";
-import { type BackupSchedule, backupsDir, scheduleBackups } from "./backups.ts";
+import { backupsDir } from "./backups.ts";
+import { chatCommand, loginCommand, logoutCommand } from "./chat/index.ts";
 import {
   type CommandContext,
   exportCommand,
   importCommand,
   openCommand,
-  resolveDataDir,
   statusCommand,
-  unresponsive,
 } from "./commands.ts";
 import {
   agentsCommand,
@@ -25,9 +21,17 @@ import {
 } from "./connect.ts";
 import { doctorCommand } from "./doctor.ts";
 import { listen } from "./listen.ts";
+import { migrationsFolder, openLocalHub } from "./local-hub.ts";
 import { openBrowser } from "./open-browser.ts";
 import { runAgent } from "./run.ts";
-import { findHub, ownerLink, removeSession, writeSession } from "./session.ts";
+import { ownerLink } from "./session.ts";
+
+// Set by the desktop app to run this as a Node program. The agents started from here may open
+// Electron apps of their own, which must not inherit it.
+delete process.env.ELECTRON_RUN_AS_NODE;
+
+/** To the desktop app, when it started this. */
+const tellParent = (message: { page: string }) => process.send?.(message);
 
 async function main(argv: readonly string[]): Promise<number> {
   const command = parseCommand(argv, process.env);
@@ -48,7 +52,16 @@ async function main(argv: readonly string[]): Promise<number> {
     main: fileURLToPath(import.meta.url),
     stdout: (text) => process.stdout.write(text),
     cwd: process.cwd(),
+    // The desktop app shows the approval itself.
+    openBrowser: process.send === undefined ? openBrowser : (page) => tellParent({ page }),
   };
+  if (command.kind === "chat") {
+    if (process.stdin.isTTY && process.stdout.isTTY) return chatCommand(command, connection);
+    process.stdout.write(HELP);
+    return 0;
+  }
+  if (command.kind === "login") return loginCommand(command, connection);
+  if (command.kind === "logout") return logoutCommand(command, connection);
   if (command.kind === "connect") return connectCommand(command, connection);
   if (command.kind === "agents") return agentsCommand(connection);
   if (command.kind === "disconnect") return disconnectCommand(command, connection);
@@ -61,18 +74,13 @@ async function main(argv: readonly string[]): Promise<number> {
     return listen({ home, version, stdout, signal: controller.signal });
   }
 
-  // In the published package, the UI and migrations sit next to this file. During development
-  // (tsx), they don't: Vite serves the UI and the db package supplies its own migrations.
-  const here = fileURLToPath(new URL(".", import.meta.url));
-  const bundledWeb = join(here, "web");
-  const bundledMigrations = join(here, "drizzle");
-
   const context: CommandContext = {
     version: pkg.version,
-    ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
+    ...(migrationsFolder !== undefined && { migrationsFolder }),
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
     cwd: process.cwd(),
+    ...(process.send !== undefined && { openBrowser: (page: string) => tellParent({ page }) }),
   };
   if (command.kind === "open") return openCommand(command, context);
   if (command.kind === "status") return statusCommand(command, context);
@@ -80,60 +88,11 @@ async function main(argv: readonly string[]): Promise<number> {
   if (command.kind === "import") return importCommand(command, context);
   if (command.kind === "doctor") return doctorCommand(command, context);
 
-  let dataDir: string | undefined;
-  if (!command.memory) {
-    dataDir = resolveDataDir(command.dataDir);
-    // Embedded Postgres has no lock: a second hub on the same data would corrupt it.
-    const found = await findHub(dataDir);
-    if (found.state === "running") {
-      throw new CliError(
-        `Bullpen is already running on this data at ${found.session.url} (pid ${found.session.pid}). ` +
-          "Open it with: bullpen open",
-      );
-    }
-    if (found.state === "unresponsive") throw unresponsive(dataDir, found.session);
-    mkdirSync(dataDir, { recursive: true });
-  }
-
-  const hub = await startHub({
+  const hub = await openLocalHub(command, {
     version: pkg.version,
-    ...(dataDir !== undefined && { dataDir }),
-    ...(command.port !== undefined && { port: command.port }),
-    ...(command.handle !== undefined && { ownerHandle: command.handle }),
-    allowHosts: command.allowHosts,
-    ...(command.clerkKey !== undefined && { clerkKey: command.clerkKey }),
-    appUrls: command.appUrls,
-    ...(existsSync(bundledWeb) && command.uiUrl === undefined && { webRoot: bundledWeb }),
-    ...(existsSync(bundledMigrations) && { migrationsFolder: bundledMigrations }),
+    onError: (message) => process.stderr.write(`bullpen: ${message}\n`),
   });
-
-  const session = {
-    pid: process.pid,
-    url: hub.url,
-    ...(command.uiUrl !== undefined && { uiUrl: command.uiUrl }),
-    ownerToken: hub.ownerToken,
-    version: pkg.version,
-    startedAt: new Date().toISOString(),
-  };
-  if (dataDir !== undefined) {
-    const owned = dataDir;
-    writeSession(owned, session);
-    // Also on a crash or process.exit(), so the next start isn't told a hub is running.
-    process.once("exit", () => removeSession(owned, process.pid));
-  }
-  let backups: BackupSchedule | undefined;
-  if (dataDir !== undefined && command.backup) {
-    backups = scheduleBackups({
-      dataDir,
-      read: () => exportRoom(hub.store, hub.roomId, pkg.version),
-      accounts: async () => (await hub.store.listRoomIds()).filter((id) => id !== hub.roomId),
-      readAccount: (id) => exportRoom(hub.store, id, pkg.version),
-      onError: (error) =>
-        process.stderr.write(
-          `bullpen: backup failed: ${error instanceof Error ? error.message : String(error)}\n`,
-        ),
-    });
-  }
+  const { session, dataDir } = hub;
   const link = ownerLink(session);
   process.stdout.write(
     [
@@ -141,9 +100,9 @@ async function main(argv: readonly string[]): Promise<number> {
       `  Bullpen ${pkg.version} is running`,
       "",
       `  Open the group chat:  ${link}`,
-      `  MCP endpoint:         ${hub.url}/mcp`,
+      `  MCP endpoint:         ${session.url}/mcp`,
       `  Data:                 ${dataDir ?? "in memory (lost on exit)"}`,
-      ...(dataDir !== undefined && backups !== undefined
+      ...(dataDir !== undefined && hub.backups
         ? [`  Backups:              ${backupsDir(dataDir)}`]
         : []),
       ...(command.allowHosts.length > 0
@@ -158,6 +117,7 @@ async function main(argv: readonly string[]): Promise<number> {
     ].join("\n"),
   );
   if (command.open) openBrowser(link);
+  tellParent({ page: link });
 
   await new Promise<void>((resolveShutdown) => {
     let stopping = false;
@@ -165,19 +125,15 @@ async function main(argv: readonly string[]): Promise<number> {
       if (stopping) return;
       stopping = true;
       process.stdout.write("\n  Stopping…\n");
-      // The session file stays until the database is closed (see the exit handler above), so
-      // nothing else opens the data during the last backup.
-      const close = async () => {
-        await backups?.stop();
-        await hub.close();
-      };
-      close().then(resolveShutdown, (error: unknown) => {
+      hub.close().then(resolveShutdown, (error: unknown) => {
         console.error(error);
         resolveShutdown();
       });
     };
     process.once("SIGINT", stop);
     process.once("SIGTERM", stop);
+    // Started by the desktop app, which has no signals to send on Windows: it hangs up instead.
+    process.once("disconnect", stop);
   });
   return 0;
 }

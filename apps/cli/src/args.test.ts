@@ -2,8 +2,19 @@ import { describe, expect, it } from "vitest";
 import { parseCommand, UsageError } from "./args.ts";
 
 describe("parseCommand", () => {
-  it("shows help with no arguments", () => {
-    expect(parseCommand([])).toEqual({ kind: "help" });
+  it("opens the chat with no arguments, where asked or where it was", () => {
+    expect(parseCommand([])).toEqual({ kind: "chat", room: undefined });
+    expect(parseCommand(["--local"])).toEqual({ kind: "chat", room: "local" });
+    expect(parseCommand(["--url", "https://hub.example/some/path"])).toEqual({
+      kind: "chat",
+      room: "https://hub.example",
+    });
+    expect(() => parseCommand(["--local", "--url", "https://hub.example"])).toThrow(/combined/);
+    expect(() => parseCommand(["up", "--local"])).toThrow(/for the chat/);
+    expect(parseCommand(["login"], { BULLPEN_URL: "https://hub.example/" })).toEqual({
+      kind: "login",
+      url: "https://hub.example",
+    });
   });
 
   it("parses up with defaults", () => {

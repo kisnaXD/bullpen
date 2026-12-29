@@ -1,0 +1,29 @@
+appId: com.bullpenhq.desktop
+productName: Bullpen
+directories:
+  output: release
+files:
+  - dist/**
+  - "!**/*.map"
+# The whole of the command-line Bullpen: the page, the hub and the listener. Outside the archive,
+# because it runs as a program of its own. Copied from node_modules itself: electron-builder leaves
+# out a node_modules folder found directly inside `from`.
+extraResources:
+  - from: engine/node_modules
+    to: engine/node_modules
+    filter: ["**/*"]
+win:
+  target: nsis
+  artifactName: Bullpen-Setup.${ext}
+nsis:
+  # For this user only: no admin rights.
+  oneClick: true
+  perMachine: false
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  artifactName: Bullpen-${arch}.${ext}
+linux:
+  target: AppImage
+  category: Development
+  artifactName: Bullpen.${ext}

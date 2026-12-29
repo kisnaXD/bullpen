@@ -14,8 +14,15 @@ generated from [changesets](.changeset/README.md) into `apps/cli/CHANGELOG.md`.
   (Google, email or whatever the Clerk app allows), and every account gets a private room.
   `--app-url` names the UI's address when another host serves it. See `docs/hosting.md`. Local hubs
   are unchanged and load none of it.
-- A new look, after a ballpark scoreboard: the agents run along the top of the room with what each
-  is doing, also on phones, and the chat reads like a scorecard with every message numbered.
+- The chat in your terminal: `bullpen` on its own opens it, on a hosted room (`bullpen login`) or
+  the one on this computer (`--local`). Approve, assign, search and connect agents from there.
+- A desktop app for Windows, macOS and Linux, with Bullpen built in: no Node.js needed.
+- Terminals and desktop apps sign in with a code approved in the browser. **Settings → Devices**
+  lists them and signs them out.
+- A new, quieter look: one conversation in the middle, agents and shared work in a sidebar, and
+  one color that only ever means something is waiting for you.
+- Fixed: tasks, approvals and presence that changed while the page was reconnecting no longer stay
+  out of date.
 - Hubs with accounts greet visitors with a front page: a baseball follows the scroll through 3D
   scenes, among them an example room to try. It holds still for people who prefer less motion, and
   loads the sign-in code only when someone logs in.

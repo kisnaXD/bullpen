@@ -19,6 +19,7 @@ import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import { type AccountProvider, RateLimit } from "./accounts.ts";
 import type { EventBus } from "./bus.ts";
+import { LoginRequest, Logins } from "./devices.ts";
 import { HubError } from "./errors.ts";
 import { exportRoom } from "./export.ts";
 import { createMcpServer, parseQuery } from "./mcp.ts";
@@ -93,6 +94,7 @@ export function createApp(options: AppOptions): Hono<Env> {
   const { store, bus, presence, accounts, version } = options;
   const limit = new RateLimit(ACCOUNT_REQUESTS_PER_MINUTE);
   const pairings = new Pairings(store);
+  const logins = new Logins(store.devices);
   const pairingLimit = new RateLimit(PAIRINGS_PER_MINUTE);
   /** The caller's room. Everything a request reads or changes is scoped to it. */
   const room = (c: Context<Env>): string => c.get("identity").roomId;
@@ -179,16 +181,29 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.use("/runner/*", bodyLimit({ maxSize: 4096 }));
 
   // `bullpen connect`, before it has any token. The computer's owner answers under /api/pair.
-  app.post("/runner/pair", async (c) => {
+  const limitPairing = () => {
     if (!pairingLimit.allow("all")) {
       throw new HubError("limited", "Too many computers are connecting right now. Try again soon.");
     }
+  };
+  app.post("/runner/pair", async (c) => {
+    limitPairing();
     return c.json(pairings.start(PairingRequest.parse(await c.req.json())), 201);
   });
   app.post("/runner/pair/collect", async (c) => {
     const { secret } = z.object({ secret: z.string().max(100) }).parse(await c.req.json());
     c.header("Cache-Control", "no-store");
     return c.json({ agents: pairings.collect(secret) });
+  });
+  // `bullpen login` and the desktop app, likewise; answered under /api/login.
+  app.post("/runner/login", async (c) => {
+    limitPairing();
+    return c.json(logins.start(LoginRequest.parse(await c.req.json())), 201);
+  });
+  app.post("/runner/login/collect", async (c) => {
+    const { secret } = z.object({ secret: z.string().max(100) }).parse(await c.req.json());
+    c.header("Cache-Control", "no-store");
+    return c.json({ answer: logins.collect(secret) });
   });
 
   app.use("/runner/*", async (c, next) => {
@@ -364,6 +379,31 @@ export function createApp(options: AppOptions): Hono<Env> {
     if (participant.removed) throw new HubError("invalid", `@${handle} was removed from the room.`);
     return handle;
   };
+
+  app.get("/api/login/:code", (c) => c.json(logins.describe(c.req.param("code"))));
+  app.post("/api/login/:code", async (c) => {
+    const { participant, device } = c.get("identity");
+    // Otherwise a stolen device token could make itself new ones and survive being signed out.
+    if (device !== undefined) {
+      return c.json({ error: "Approve this in your browser, signed in to your account." }, 403);
+    }
+    const { allow } = z.object({ allow: z.boolean() }).parse(await c.req.json());
+    await logins.answer(room(c), participant.handle, c.req.param("code"), allow);
+    return c.body(null, 204);
+  });
+
+  /** Where this person is signed in besides the browser. */
+  app.get("/api/devices", async (c) => {
+    const { participant, device } = c.get("identity");
+    const devices = await store.devices.list(room(c), participant.handle);
+    return c.json({ devices, current: device ?? null });
+  });
+  app.delete("/api/devices/:id", async (c) => {
+    const { participant, device } = c.get("identity");
+    const id = c.req.param("id") === "current" ? (device ?? "") : c.req.param("id");
+    await store.devices.remove(room(c), participant.handle, id);
+    return c.body(null, 204);
+  });
 
   app.patch("/api/participants/:handle", async (c) => {
     const { displayName } = Rename.parse(await c.req.json());
@@ -578,7 +618,10 @@ export function createApp(options: AppOptions): Hono<Env> {
           };
         });
         wake = null;
-        if (timedOut && !stream.aborted) await stream.writeSSE({ event: "ping", data: "" });
+        if (!timedOut || stream.aborted) continue;
+        // A device may have been signed out since; the stream must not outlive its token.
+        if (c.get("identity").device !== undefined && (await authenticate(c)) === null) break;
+        await stream.writeSSE({ event: "ping", data: "" });
       }
     });
   });

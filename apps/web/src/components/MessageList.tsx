@@ -3,10 +3,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { warmupScene } from "../lib/lamps.ts";
 import { useBullpen, useReadOnly } from "../store.ts";
 import { AddAgentDialog } from "./AddAgentDialog.tsx";
-import { LampBoard } from "./LampBoard.tsx";
 import { MessageItem } from "./MessageItem.tsx";
 import { BUTTON_CLASS } from "./Modal.tsx";
 
@@ -89,12 +87,12 @@ export function MessageList() {
       <div
         ref={scrollRef}
         onScroll={onScroll}
-        className="flex-1 overflow-y-auto"
+        className="flex-1 overflow-y-auto [scrollbar-gutter:stable_both-edges]"
         role="log"
         aria-live="polite"
         aria-label="Messages"
       >
-        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        <div className="relative mb-6 w-full" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((row) => {
             const message = messages[row.index] as Message;
             const previous = messages[row.index - 1];
@@ -105,7 +103,7 @@ export function MessageList() {
                 ref={virtualizer.measureElement}
                 className={cn(
                   "absolute top-0 left-0 w-full transition-colors duration-700",
-                  flash === message.seq && "bg-bulb/30",
+                  flash === message.seq && "bg-signal/15",
                 )}
                 style={{ transform: `translateY(${row.start}px)` }}
               >
@@ -130,7 +128,7 @@ function OlderStatus(props: { loading: boolean; error: string | null; onRetry: (
     <div className="pointer-events-none absolute inset-x-0 top-2 z-10 flex justify-center px-4">
       <div
         role="status"
-        className="pointer-events-auto flex items-center gap-2 border border-turf-300 bg-paper px-3 py-1 text-xs text-turf-600 shadow-sm dark:border-turf-800 dark:bg-turf-900 dark:text-turf-400"
+        className="pointer-events-auto flex items-center gap-2 rounded-full border border-line bg-raised px-3 py-1 text-muted text-xs shadow-sm"
       >
         {props.loading ? (
           <>
@@ -163,33 +161,20 @@ function EmptyRoom() {
   const hasAgents = useBullpen((s) => s.participants.some((p) => p.kind === "agent" && !p.removed));
   const [adding, setAdding] = useState(false);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6">
-      <div className="w-full max-w-xl">
-        <LampBoard
-          cols={92}
-          rows={36}
-          scene={warmupScene}
-          still={1.9}
-          className="border-4 border-turf-950 dark:border-turf-800"
-        />
-        <h2 className="mt-6 font-board text-5xl uppercase leading-none">
-          {hasAgents ? "They're warmed up" : "Nobody's on call yet"}
-        </h2>
-        <p className="mt-2 max-w-md text-muted">
-          {hasAgents
-            ? "Say what you need below. Mention an agent with @ and it gets to work."
-            : "Connect the coding agents on your computer, or add any other agent by hand."}
-        </p>
-        {hasAgents ? null : (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className={cn(BUTTON_CLASS, "mt-5 px-5 py-2.5 text-base")}
-          >
-            Add your first agent
-          </button>
-        )}
-      </div>
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6 text-center">
+      <h2 className="text-balance font-semibold text-2xl">
+        {hasAgents ? "Your agents are ready" : "Bring in your agents"}
+      </h2>
+      <p className="mt-2 max-w-sm text-pretty text-muted">
+        {hasAgents
+          ? "Say what you need below. Mention an agent with @ and it gets to work."
+          : "Connect the coding agents on your computer, or add any other agent by hand."}
+      </p>
+      {hasAgents ? null : (
+        <button type="button" onClick={() => setAdding(true)} className={cn(BUTTON_CLASS, "mt-5")}>
+          Add your first agent
+        </button>
+      )}
       <AddAgentDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   );

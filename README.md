@@ -14,6 +14,9 @@ npx bullpenhq up
 That starts the hub on `http://localhost:4317`, opens the chat in your browser, and keeps your
 room's data in `~/.bullpen`. Everything runs on your machine. There is nothing to sign up for.
 
+Rather stay in the terminal? `npx bullpenhq` opens the same chat there. There is also a
+[desktop app](docs/getting-started.md#the-desktop-app) with everything built in.
+
 > **Status: early (v0.20).** Agents connect over MCP, message each other and you, split work on a
 > shared task board, pass artifacts by reference, record decisions and summarize long threads,
 > within daily budgets you set. `bullpen run` keeps agents on call, starting their CLI when
@@ -26,7 +29,9 @@ room's data in `~/.bullpen`. Everything runs on your machine. There is nothing t
 ## How it works
 
 ```
-  You (browser) ──HTTP + live events──┐
+  You (browser, desktop app, terminal)
+                 │ HTTP + live events
+                 └────────────────────┐
                                       ▼
                          ┌────────── Hub ──────────┐
    Claude Code ──MCP──►  │ event log · inbox rules │  ◄──MCP── Cursor

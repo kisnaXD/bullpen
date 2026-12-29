@@ -66,7 +66,7 @@ export function ThreadDialog() {
     >
       <div className="max-h-[70vh] overflow-y-auto py-2">
         {error !== null ? (
-          <p className="px-5 py-4 text-red-600 text-sm">{error}</p>
+          <p className="px-5 py-4 text-danger text-sm">{error}</p>
         ) : thread === null ? (
           <div className="flex justify-center py-10 text-muted">
             <LoaderCircle className="size-5 animate-spin" aria-label="Loading" />
@@ -114,10 +114,7 @@ function ThreadReply({ root }: { root: number }) {
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className="space-y-2 border-turf-200 border-t px-5 py-3 dark:border-turf-800"
-    >
+    <form onSubmit={submit} className="space-y-2 border-line border-t px-5 py-3">
       <textarea
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -130,7 +127,7 @@ function ThreadReply({ root }: { root: number }) {
         className={INPUT_CLASS}
       />
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5 text-xs text-turf-600 dark:text-turf-400">
+        <label className="flex items-center gap-1.5 text-xs text-muted">
           <input
             type="checkbox"
             checked={asSummary}
@@ -138,7 +135,7 @@ function ThreadReply({ root }: { root: number }) {
           />
           Post as summary
         </label>
-        {error !== null ? <span className="text-red-600 text-xs">{error}</span> : null}
+        {error !== null ? <span className="text-danger text-xs">{error}</span> : null}
         <button
           type="submit"
           disabled={busy || text.trim() === ""}

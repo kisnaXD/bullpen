@@ -67,14 +67,14 @@ export function ReplayBar() {
 
   return (
     <div
-      className="flex shrink-0 items-center gap-3 border-turf-200 border-t px-5 py-3 dark:border-turf-800"
+      className="flex shrink-0 items-center gap-3 border-line border-t px-5 py-3"
       role="toolbar"
       aria-label="Replay"
     >
       <button
         type="button"
         onClick={() => togglePlay(cursor, playing)}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-turf-900 text-white hover:bg-turf-700 dark:bg-bulb dark:text-turf-950 dark:hover:bg-bulb-hi"
+        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-ground hover:opacity-85"
         aria-label={playing ? "Pause" : cursor >= total ? "Replay from the start" : "Play"}
         title="Space"
       >
@@ -93,7 +93,7 @@ export function ReplayBar() {
         max={total}
         value={cursor}
         onChange={(event) => setReplay({ cursor: Number(event.target.value), playing: false })}
-        className="min-w-0 flex-1 accent-turf-900 dark:accent-bulb"
+        className="min-w-0 flex-1 accent-ink"
         aria-label="Position in the conversation"
         aria-valuetext={`${cursor} of ${total} messages`}
       />
@@ -103,7 +103,7 @@ export function ReplayBar() {
         {shownAt !== null ? ` · ${formatMoment(shownAt)}` : ""}
       </span>
 
-      <fieldset className="flex shrink-0 overflow-hidden rounded-md border border-turf-200 dark:border-turf-800">
+      <fieldset className="flex shrink-0 overflow-hidden rounded-ui border border-line">
         <legend className="sr-only">Speed</legend>
         {SPEEDS.map((option) => (
           <button
@@ -113,9 +113,7 @@ export function ReplayBar() {
             aria-pressed={speed === option}
             className={cn(
               "px-2 py-0.5 text-xs",
-              speed === option
-                ? "bg-turf-900 text-white dark:bg-bulb dark:text-turf-950"
-                : "text-muted hover:text-turf-900 dark:hover:text-turf-100",
+              speed === option ? "bg-ink text-ground" : "text-muted hover:text-ink",
             )}
           >
             {option}×
@@ -127,7 +125,7 @@ export function ReplayBar() {
         <button
           type="button"
           onClick={stopReplay}
-          className="rounded p-1 text-muted hover:bg-turf-100 dark:hover:bg-turf-800"
+          className="rounded-ui p-1 text-muted hover:bg-soft"
           aria-label="Leave replay"
           title="Back to the live room"
         >

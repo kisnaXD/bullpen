@@ -3,12 +3,13 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { FINALE_STILL, finaleScene, PITCH_STILL, pitchScene } from "../lib/lamps.ts";
 import { clamp, entering, isCalm, mix, onFrame, ramp, useSeen } from "../lib/motion.ts";
-import { pendingPairing } from "../lib/pair.ts";
+import { pendingCode } from "../lib/pair.ts";
 import { Ball, BallStop } from "./Ball.tsx";
 import { Ballpark } from "./Ballpark.tsx";
 import { CallDemo } from "./CallDemo.tsx";
 import { Cards } from "./Cards.tsx";
 import { LampBoard } from "./LampBoard.tsx";
+import { Seats } from "./Seats.tsx";
 import { Flaps, Rise, Thick, Tilt } from "./Stagecraft.tsx";
 import { Wordmark } from "./Wordmark.tsx";
 
@@ -61,6 +62,7 @@ export default function Landing({ openExport }: { openExport: ReactNode }) {
       <Ballpark />
       <Cards />
       <LineUp />
+      <Seats />
       <Last openExport={openExport} />
     </div>
   );
@@ -92,6 +94,9 @@ function Hero() {
           <a href="#how" className="hidden px-3 py-2 hover:text-bulb md:block">
             How it works
           </a>
+          <a href="#download" className="hidden px-3 py-2 hover:text-bulb md:block">
+            Download
+          </a>
           <a href={REPOSITORY} className="hidden px-3 py-2 hover:text-bulb md:block">
             GitHub
           </a>
@@ -104,9 +109,12 @@ function Hero() {
         </nav>
       </header>
 
-      {pendingPairing() !== null ? (
+      {pendingCode("pair") !== null || pendingCode("login") !== null ? (
         <p className="bg-bulb px-4 py-2.5 text-center font-semibold text-sm text-turf-950">
-          Log in or create an account to connect the agents on your computer.
+          Log in or create an account to{" "}
+          {pendingCode("login") !== null
+            ? "finish signing in on your computer."
+            : "connect the agents on your computer."}
         </p>
       ) : null}
 

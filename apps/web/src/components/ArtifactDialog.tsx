@@ -70,9 +70,9 @@ export function ArtifactDialog() {
         ) : null
       }
     >
-      <div className="max-h-[70vh] overflow-auto px-5 py-4">
+      <div className="max-h-[70vh] overflow-auto px-5 pb-5">
         {error !== null ? (
-          <p className="text-red-600 text-sm dark:text-red-400">{error}</p>
+          <p className="text-danger text-sm">{error}</p>
         ) : artifact === null ? (
           <LoaderCircle className="mx-auto size-5 animate-spin text-muted" aria-label="Loading" />
         ) : isMarkdown ? (
@@ -86,7 +86,7 @@ export function ArtifactDialog() {
         )}
       </div>
       {artifact ? (
-        <footer className="border-turf-200 border-t px-5 py-2 text-xs text-muted dark:border-turf-800">
+        <footer className="border-line border-t px-5 py-2 text-xs text-muted">
           {artifact.lines} lines · {formatBytes(artifact.bytes)} · by @{artifact.author}
         </footer>
       ) : null}

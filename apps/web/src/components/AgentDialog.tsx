@@ -73,7 +73,7 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
       {issued !== null ? (
         <Connect created={issued} onDone={() => setIssued(null)} />
       ) : (
-        <div className="space-y-4 px-5 py-4">
+        <div className="space-y-4 px-5 pb-5">
           {participant !== undefined ? (
             <Rename handle={participant.handle} displayName={participant.displayName} />
           ) : null}
@@ -131,7 +131,7 @@ export function AgentDialog({ handle, onClose }: { handle: string | null; onClos
                 </button>
               ) : null}
             </div>
-            {error !== null ? <p className="text-red-600 text-xs">{error}</p> : null}
+            {error !== null ? <p className="text-danger text-xs">{error}</p> : null}
           </form>
 
           {participant !== undefined ? (
@@ -197,15 +197,15 @@ function Rename({ handle, displayName }: { handle: string; displayName: string }
           Rename
         </button>
       </div>
-      {error !== null ? <p className="text-red-600 text-xs">{error}</p> : null}
+      {error !== null ? <p className="text-danger text-xs">{error}</p> : null}
     </form>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-md bg-turf-50 py-2 dark:bg-turf-900">
-      <dt className="text-[0.6875rem] text-muted uppercase tracking-wider">{label}</dt>
+    <div className="rounded-ui bg-soft py-2">
+      <dt className="text-[0.6875rem] text-muted">{label}</dt>
       <dd className="font-semibold tabular-nums">{formatCount(value)}</dd>
     </div>
   );
@@ -239,7 +239,7 @@ function Access(props: { handle: string; revoked: boolean; onIssued: (token: str
   };
 
   return (
-    <section aria-label="Access" className="border-turf-200 border-t pt-4 dark:border-turf-800">
+    <section aria-label="Access" className="border-line border-t pt-4">
       <h3 className="font-medium text-sm">Access</h3>
       <p className="mt-1 text-xs text-muted">
         {props.revoked
@@ -280,9 +280,9 @@ function Access(props: { handle: string; revoked: boolean; onIssued: (token: str
       ) : (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm dark:border-red-900 dark:bg-red-950/50"
+          className="mt-3 rounded-ui border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm"
         >
-          <p className="text-red-900 dark:text-red-200">
+          <p className="text-danger">
             {confirming === "replace"
               ? "Clients using the current token disconnect at once. You'll get a new token and its setup to paste."
               : `@${props.handle} disconnects at once and can't come back until you issue a new token.`}
@@ -300,14 +300,14 @@ function Access(props: { handle: string; revoked: boolean; onIssued: (token: str
               type="button"
               disabled={busy}
               onClick={() => void act(confirming)}
-              className="rounded-md bg-red-600 px-3 py-1 font-medium text-sm text-white hover:bg-red-700 disabled:opacity-50"
+              className="rounded-ui bg-danger-fill px-3 py-1 font-medium text-sm text-white hover:opacity-85 disabled:opacity-50"
             >
               {confirming === "replace" ? "Replace token" : "Revoke access"}
             </button>
           </div>
         </div>
       )}
-      {error !== null ? <p className="mt-2 text-red-600 text-xs">{error}</p> : null}
+      {error !== null ? <p className="mt-2 text-danger text-xs">{error}</p> : null}
     </section>
   );
 }
@@ -332,13 +332,13 @@ function Remove({ handle }: { handle: string }) {
   };
 
   return (
-    <section aria-label="Remove" className="border-turf-200 border-t pt-4 dark:border-turf-800">
+    <section aria-label="Remove" className="border-line border-t pt-4">
       {confirming ? (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm dark:border-red-900 dark:bg-red-950/50"
+          className="rounded-ui border border-danger/30 bg-danger/10 px-3 py-2.5 text-sm"
         >
-          <p className="text-red-900 dark:text-red-200">
+          <p className="text-danger">
             @{handle} disconnects at once and leaves the room for good. Tasks it holds go back to
             the room and its pending approvals are withdrawn. Its messages stay, and the handle
             can't be reused.
@@ -356,7 +356,7 @@ function Remove({ handle }: { handle: string }) {
               type="button"
               disabled={busy}
               onClick={() => void remove()}
-              className="rounded-md bg-red-600 px-3 py-1 font-medium text-sm text-white hover:bg-red-700 disabled:opacity-50"
+              className="rounded-ui bg-danger-fill px-3 py-1 font-medium text-sm text-white hover:opacity-85 disabled:opacity-50"
             >
               Remove @{handle}
             </button>
@@ -371,10 +371,9 @@ function Remove({ handle }: { handle: string }) {
           <UserMinus className="size-4" aria-hidden /> Remove from room
         </button>
       )}
-      {error !== null ? <p className="mt-2 text-red-600 text-xs">{error}</p> : null}
+      {error !== null ? <p className="mt-2 text-danger text-xs">{error}</p> : null}
     </section>
   );
 }
 
-const OUTLINE =
-  "rounded-md border border-turf-300 px-3 py-1.5 font-medium text-sm hover:bg-turf-100 dark:border-turf-700 dark:hover:bg-turf-800";
+const OUTLINE = "rounded-ui border border-line px-3 py-1.5 font-medium text-sm hover:bg-soft";

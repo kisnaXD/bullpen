@@ -11,7 +11,7 @@ import {
 } from "@bullpenhq/runner";
 import { agentsPath, mergeAgents, readAgents, writeAgents } from "./agents-file.ts";
 import { CliError, type Command } from "./args.ts";
-import { installAutostart, removeAutostart, temporaryInstall } from "./autostart.ts";
+import { installAutostart, listenProgram, removeAutostart } from "./autostart.ts";
 import { resolveDataDir } from "./commands.ts";
 import { logPath, runningListener, startListener, stopListener } from "./listen.ts";
 import { openBrowser } from "./open-browser.ts";
@@ -23,6 +23,11 @@ const APPS = [
   { app: "codex", cli: "codex" },
   { app: "cursor", cli: "cursor-agent" },
 ] as const;
+
+/** The coding agents installed on this computer. */
+export function foundApps(locate: (cli: string) => string | null = locateAgentCli) {
+  return APPS.filter(({ cli }) => locate(cli) !== null).map(({ app }) => app);
+}
 
 export interface ConnectContext {
   home: string;
@@ -63,8 +68,7 @@ export async function connectCommand(
   }
   // Read first: a damaged file should stop this before any token is issued.
   readAgents(home);
-  const locate = context.locate ?? locateAgentCli;
-  const apps = APPS.filter(({ cli }) => locate(cli) !== null).map(({ app }) => app);
+  const apps = foundApps(context.locate);
   if (apps.length === 0) {
     throw new CliError(
       "Found no coding agent on this computer. Install and sign in to Claude Code (claude), " +
@@ -136,10 +140,8 @@ async function keepListening(context: ConnectContext): Promise<void> {
   }
   stdout("\n  They're on call now. Mention one in the chat; you can close this terminal.\n");
 
-  const temporary = temporaryInstall(main);
   try {
-    if (temporary !== null) throw new Error(temporary);
-    (context.autostart ?? AUTOSTART).install({ node: process.execPath, main });
+    (context.autostart ?? AUTOSTART).install({ program: listenProgram(main) });
     stdout("  They come back by themselves when you sign in to this computer.\n");
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);

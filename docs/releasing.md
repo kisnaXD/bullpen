@@ -29,3 +29,13 @@ pnpm build && pnpm check:package
 
 This packs both packages as npm would, installs them in an empty folder outside the repository,
 starts the installed hub, and connects the installed SDK to it. CI runs it on every change.
+
+## The desktop app
+
+On GitHub, open Actions → Desktop app → Run workflow. It builds installers for Windows, macOS and
+Linux and keeps them with the run, to try first. With **publish** ticked, on `main`, it also puts
+them in the release named `desktop`, which the front page links to; the files keep their names and
+replace the earlier ones.
+
+For this computer's system only: `pnpm build && pnpm --filter bullpen-desktop run dist`, which writes
+to `apps/desktop/release`.

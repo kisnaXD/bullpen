@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
-import { Avatar } from "./Avatar.tsx";
+import { NamePlate } from "./Avatar.tsx";
 import { BallStop } from "./Ball.tsx";
 import { type Bases, Diamond } from "./Diamond.tsx";
 import { Thick, Tilt } from "./Stagecraft.tsx";
@@ -268,7 +268,7 @@ export function CallDemo() {
                   {i + 1}
                 </span>
                 <div className="flex min-w-0 flex-1 gap-3 px-4 py-3.5">
-                  <Avatar participant={CAST[play.who]} />
+                  <NamePlate participant={CAST[play.who]} />
                   <div className="min-w-0">
                     <p className="font-semibold text-sm">{CAST[play.who].displayName}</p>
                     <p className="mt-0.5 leading-snug">{withCode(play.text)}</p>

@@ -1,7 +1,7 @@
 import { ClerkFailed, ClerkProvider, SignIn, SignUp, UserButton, useAuth } from "@clerk/react";
 import { type ReactNode, useEffect, useRef } from "react";
 import { warmupScene } from "../lib/lamps.ts";
-import { pendingPairing } from "../lib/pair.ts";
+import { pendingCode } from "../lib/pair.ts";
 import { useBullpen } from "../store.ts";
 import { LampBoard } from "./LampBoard.tsx";
 import { Wordmark } from "./Wordmark.tsx";
@@ -88,7 +88,7 @@ function SignedOut({ landing }: { landing: ReactNode }) {
         </a>
         <LampBoard cols={96} rows={50} scene={warmupScene} still={1.9} />
         <p className="max-w-xl font-board text-5xl uppercase leading-[0.95]">
-          {pendingPairing() !== null
+          {pendingCode("pair") !== null || pendingCode("login") !== null
             ? "One more step, then your computer is connected"
             : path === "/login"
               ? "They're warmed up and waiting"

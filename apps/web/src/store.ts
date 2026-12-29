@@ -1,3 +1,4 @@
+import { applyEvent, roomState } from "@bullpenhq/client";
 import type {
   Approval,
   ArtifactMeta,
@@ -21,6 +22,7 @@ import {
   UnauthorizedError,
 } from "./lib/api.ts";
 import { Attention, alertFor } from "./lib/attention.ts";
+import { desktop } from "./lib/desktop.ts";
 import { asRoomExport, createFileApi } from "./lib/fileApi.ts";
 
 /** `account`: waiting for someone to sign in with an account. */
@@ -160,7 +162,8 @@ export const useBullpen = create<State>()((set, get) => ({
   clerkKey: null,
 
   init: async () => {
-    const token = captureToken();
+    // The desktop app adds the sign-in to each request itself, so the page never holds it.
+    const token = desktop === undefined ? captureToken() : "";
     if (token === null) {
       if (account !== null) return get().enterAccount(account);
       try {
@@ -253,58 +256,7 @@ export const useBullpen = create<State>()((set, get) => ({
 
   stopReplay: () => set((state) => (state.source === "file" ? state : { replay: null })),
 
-  apply: (event) => {
-    switch (event.type) {
-      case "message.posted":
-        set((state) => ({ messages: insertMessage(state.messages, event.message) }));
-        return;
-      case "participant.joined":
-        set((state) =>
-          state.participants.some((p) => p.handle === event.participant.handle)
-            ? state
-            : { participants: [...state.participants, event.participant] },
-        );
-        return;
-      case "participant.updated":
-        set((state) => ({
-          participants: state.participants.map((p) =>
-            p.handle === event.participant.handle ? event.participant : p,
-          ),
-        }));
-        return;
-      case "usage.changed":
-        set((state) => {
-          const current = state.usage[event.usage.handle];
-          // Ignore stale counters from an earlier day arriving late.
-          if (current !== undefined && current.day > event.usage.day) return state;
-          return { usage: { ...state.usage, [event.usage.handle]: event.usage } };
-        });
-        return;
-      case "presence.changed":
-        set((state) => ({ presence: { ...state.presence, [event.handle]: event.status } }));
-        return;
-      case "task.changed":
-        set((state) => ({ tasks: upsertTask(state.tasks, event.task) }));
-        return;
-      case "approval.changed":
-        set((state) => ({ approvals: upsertApproval(state.approvals, event.approval) }));
-        return;
-      case "artifact.created":
-        set((state) =>
-          state.artifacts.some((a) => a.id === event.artifact.id)
-            ? state
-            : { artifacts: [event.artifact, ...state.artifacts] },
-        );
-        return;
-      case "state.changed":
-        set((state) => {
-          const rest = state.decisions.filter((d) => d.key !== event.key);
-          const decisions = event.entry === null ? rest : [...rest, event.entry];
-          return { decisions: decisions.sort((a, b) => a.key.localeCompare(b.key)) };
-        });
-        return;
-    }
-  },
+  apply: (event) => set((state) => applyEvent(state, event)),
 
   setCharter: (charter) =>
     set((state) => (state.room === null ? state : { room: { ...state.room, charter } })),
@@ -346,6 +298,7 @@ async function load(api: Api, token: string | null): Promise<void> {
   stopEvents = null;
   const signOut = async () => {
     if (stale()) return;
+    if (desktop !== undefined) return desktop.refused();
     if (token === null) {
       set({ phase: "error", error: "The hub didn't accept your sign-in. Sign out and in again." });
       return;
@@ -363,14 +316,7 @@ async function load(api: Api, token: string | null): Promise<void> {
       room: snapshot.room,
       me: snapshot.me,
       version: snapshot.version,
-      participants: snapshot.participants,
-      presence: snapshot.presence,
-      tasks: snapshot.tasks,
-      decisions: snapshot.decisions,
-      artifacts: snapshot.artifacts,
-      approvals: snapshot.approvals,
-      usage: Object.fromEntries(snapshot.usage.map((u) => [u.handle, u])),
-      messages,
+      ...roomState(snapshot, messages),
       history: { complete: isComplete(messages), loading: false, error: null },
     });
   } catch (error) {
@@ -385,6 +331,10 @@ async function load(api: Api, token: string | null): Promise<void> {
 
   stopEvents = api.events({
     lastSeq: () => get().messages.at(-1)?.seq ?? 0,
+    onRoom: (snapshot) => {
+      if (stale()) return;
+      set({ room: snapshot.room, ...roomState(snapshot, get().messages) });
+    },
     onEvent: (event) => {
       if (stale()) return;
       const state = get();
@@ -403,25 +353,4 @@ async function load(api: Api, token: string | null): Promise<void> {
 /** Whether nothing comes before `messages`, given the page just loaded in front of them. */
 function isComplete(messages: readonly Message[], page: readonly Message[] = messages): boolean {
   return page.length === 0 || (messages[0]?.seq ?? 1) <= 1;
-}
-
-function upsertTask(tasks: Task[], task: Task): Task[] {
-  const index = tasks.findIndex((t) => t.id === task.id);
-  if (index === -1) return [...tasks, task].sort((a, b) => a.id - b.id);
-  const next = tasks.slice();
-  next[index] = task;
-  return next;
-}
-
-function upsertApproval(approvals: Approval[], approval: Approval): Approval[] {
-  const rest = approvals.filter((a) => a.id !== approval.id);
-  return [approval, ...rest].sort((a, b) => b.id - a.id);
-}
-
-/** Inserts keeping `seq` order and ignoring duplicates (replays can overlap live events). */
-function insertMessage(messages: Message[], message: Message): Message[] {
-  const last = messages.at(-1);
-  if (last === undefined || message.seq > last.seq) return [...messages, message];
-  if (messages.some((m) => m.seq === message.seq)) return messages;
-  return [...messages, message].sort((a, b) => a.seq - b.seq);
 }

@@ -1,6 +1,6 @@
 import { LIMITS } from "@bullpenhq/protocol";
+import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { paintFor } from "../lib/identity.ts";
 import { useBullpen } from "../store.ts";
 
 export function Composer() {
@@ -45,31 +45,8 @@ export function Composer() {
   };
 
   return (
-    <form
-      onSubmit={send}
-      className="shrink-0 border-turf-900 border-t-2 bg-turf-100 dark:border-turf-700 dark:bg-turf-900"
-    >
-      {agents.length > 0 ? (
-        <fieldset className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] px-3 pt-2.5 sm:px-4">
-          <legend className="sr-only">Mention an agent</legend>
-          {agents.map((agent) => (
-            <button
-              key={agent.handle}
-              type="button"
-              onClick={() => mention(agent.handle)}
-              className="flex shrink-0 items-center gap-1.5 bg-paper py-1 pr-2.5 pl-1 font-semibold text-sm hover:bg-white dark:bg-turf-950 dark:hover:bg-turf-800"
-            >
-              <span
-                className="h-5 w-1.5"
-                style={{ backgroundColor: paintFor(agent.handle) }}
-                aria-hidden
-              />
-              @{agent.handle}
-            </button>
-          ))}
-        </fieldset>
-      ) : null}
-      <div className="flex items-end gap-2 px-3 py-2.5 sm:px-4">
+    <form onSubmit={send} className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
+      <div className="rounded-card border border-line bg-raised shadow-sm focus-within:border-faint">
         <textarea
           ref={inputRef}
           value={text}
@@ -77,21 +54,38 @@ export function Composer() {
           onKeyDown={onKeyDown}
           rows={Math.min(8, Math.max(1, text.split("\n").length))}
           maxLength={LIMITS.bodyMaxChars}
-          placeholder="Message, or @ an agent"
+          placeholder="Message your agents"
           title="Enter to send, Shift+Enter for a new line"
-          className="max-h-60 min-h-11 flex-1 resize-none border-2 border-turf-900 bg-paper px-3 py-2 text-base outline-none placeholder:text-muted focus:border-clay dark:border-turf-600 dark:bg-turf-950 dark:focus:border-bulb"
+          className="block max-h-60 w-full resize-none bg-transparent px-4 pt-3.5 pb-1.5 text-base outline-none placeholder:text-faint"
           aria-label="Message"
         />
-        <button
-          type="submit"
-          disabled={sending || text.trim() === ""}
-          className="flex h-11 items-center gap-2 bg-clay px-4 font-semibold text-white hover:bg-[#a63f1f] disabled:opacity-50 sm:px-5"
-        >
-          Send
-        </button>
+        <div className="flex items-end gap-2 p-2">
+          <fieldset className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+            <legend className="sr-only">Mention an agent</legend>
+            {agents.map((agent) => (
+              <button
+                key={agent.handle}
+                type="button"
+                onClick={() => mention(agent.handle)}
+                className="shrink-0 rounded-full px-2.5 py-1 text-muted text-sm hover:bg-soft hover:text-ink"
+              >
+                @{agent.handle}
+              </button>
+            ))}
+          </fieldset>
+          <button
+            type="submit"
+            disabled={sending || text.trim() === ""}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-ground hover:opacity-85 disabled:opacity-25"
+            aria-label="Send"
+            title="Send"
+          >
+            <ArrowUp className="size-4" aria-hidden />
+          </button>
+        </div>
       </div>
       {error !== null ? (
-        <p className="px-4 pb-2.5 text-red-700 text-sm dark:text-red-300" role="alert">
+        <p className="px-2 pt-2 text-danger text-sm" role="alert">
           {error}
         </p>
       ) : null}

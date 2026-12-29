@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Api } from "../lib/api.ts";
-import { capturePairing, pendingPairing } from "../lib/pair.ts";
+import { captureCodes, pendingCode } from "../lib/pair.ts";
 import { useBullpen } from "../store.ts";
 import { OWNER, participant } from "../test/fixtures.ts";
 import { PairDialog } from "./PairDialog.tsx";
@@ -22,12 +22,12 @@ function open(api: Record<string, unknown>) {
 beforeEach(() => {
   sessionStorage.clear();
   history.replaceState(null, "", "/?pair=ABCD-2345#token=x");
-  capturePairing();
+  captureCodes();
 });
 
 describe("PairDialog", () => {
   it("takes the code out of the address and keeps the rest", () => {
-    expect(pendingPairing()).toBe("ABCD-2345");
+    expect(pendingCode("pair")).toBe("ABCD-2345");
     expect(window.location.search + window.location.hash).toBe("#token=x");
   });
 
@@ -44,7 +44,7 @@ describe("PairDialog", () => {
       expect.objectContaining({ app: "claude", handle: "my-claude", access: "edit" }),
     ]);
     expect(await screen.findByText(/@my-claude will be on call/)).toBeTruthy();
-    expect(pendingPairing()).toBeNull();
+    expect(pendingCode("pair")).toBeNull();
   });
 
   it("refuses with no agents, and says when a code no longer works", async () => {

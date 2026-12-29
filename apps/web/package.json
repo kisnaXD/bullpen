@@ -12,6 +12,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
+    "@bullpenhq/client": "workspace:*",
     "@bullpenhq/protocol": "workspace:*",
     "@clerk/react": "6.22.4",
     "@fontsource-variable/archivo": "6.0.1",

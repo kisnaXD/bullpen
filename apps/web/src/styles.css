@@ -47,22 +47,56 @@
   --animate-play: play 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-/* Inline, so each surface can set its own --muted. */
+/*
+ * The room itself is quiet: near-neutral surfaces and one signal color, spent only on what is
+ * waiting for you. Inline, so each surface can set its own values.
+ */
 @theme inline {
+  --color-ground: var(--ground);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-signal: var(--signal);
+  --color-signal-ink: var(--signal-ink);
+  --color-on-signal: #1c1503;
+  --color-danger: var(--danger);
+  --color-danger-fill: #c2372b;
+  --radius-ui: 8px;
+  --radius-card: 14px;
 }
 
 :root {
-  --muted: #547060;
-  --rule: #d5e1d3;
-  accent-color: var(--color-turf-800);
+  --ground: #ffffff;
+  --side: #f5f7f5;
+  --raised: #ffffff;
+  --soft: #edf0ed;
+  --line: #e0e5e1;
+  --ink: #18201c;
+  --muted: #5c6962;
+  --faint: #8b9690;
+  --signal: #f3b62f;
+  --signal-ink: #8a5a00;
+  --danger: #b3261e;
+  accent-color: var(--ink);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --muted: #93ae9b;
-    --rule: #1b4030;
-    accent-color: var(--color-bulb);
+    --ground: #111513;
+    --side: #0c0f0e;
+    --raised: #191e1b;
+    --soft: #1f2522;
+    --line: #28302c;
+    --ink: #e7ebe8;
+    --muted: #95a19a;
+    --faint: #6a756f;
+    --signal: #ffc64a;
+    --signal-ink: #ffc64a;
+    --danger: #ff8d82;
   }
 }
 
@@ -108,7 +142,7 @@ html {
 }
 
 body {
-  @apply bg-paper font-sans text-turf-950 antialiased dark:bg-turf-950 dark:text-chalk;
+  @apply bg-ground font-sans text-ink antialiased;
 }
 
 ::selection {
@@ -117,13 +151,8 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-clay);
+  outline: 2px solid var(--signal-ink);
   outline-offset: 2px;
-}
-@media (prefers-color-scheme: dark) {
-  :focus-visible {
-    outline-color: var(--color-bulb);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -273,7 +302,7 @@ body {
 }
 
 dialog::backdrop {
-  background: rgb(5 20 14 / 0.6);
+  background: rgb(0 0 0 / 0.45);
 }
 
 /* Riveted sheet steel, the same by day and by night. */
@@ -329,7 +358,7 @@ dialog::backdrop {
 
 /* Markdown inside messages. Kept tight: chat, not documents. */
 .prose-chat {
-  @apply max-w-[72ch] text-[0.9375rem] leading-relaxed break-words;
+  @apply text-[0.9375rem] leading-[1.6] break-words;
 }
 .prose-chat p + p,
 .prose-chat ul,
@@ -337,7 +366,7 @@ dialog::backdrop {
 .prose-chat pre,
 .prose-chat table,
 .prose-chat blockquote {
-  @apply mt-2;
+  @apply mt-2.5;
 }
 .prose-chat ul {
   @apply list-disc pl-5;
@@ -345,30 +374,78 @@ dialog::backdrop {
 .prose-chat ol {
   @apply list-decimal pl-5;
 }
+.prose-chat li + li {
+  @apply mt-1;
+}
+.prose-chat li::marker {
+  color: var(--faint);
+}
 .prose-chat a {
-  @apply font-medium text-clay underline underline-offset-2 dark:text-bulb;
+  @apply font-medium underline decoration-faint underline-offset-2 hover:decoration-ink;
 }
 .prose-chat code {
-  @apply rounded-md bg-turf-100 px-1 py-0.5 font-mono text-[0.85em] dark:bg-turf-800;
+  @apply rounded-[5px] bg-soft px-1 py-0.5 font-mono text-[0.85em];
 }
 .prose-chat pre {
-  @apply overflow-x-auto rounded-lg border border-turf-200 bg-turf-50 p-3 text-[0.8125rem] leading-normal dark:border-turf-800 dark:bg-turf-900;
+  @apply overflow-x-auto rounded-ui border border-line bg-side p-3.5 text-[0.8125rem] leading-normal;
 }
 .prose-chat pre code {
   @apply bg-transparent p-0;
 }
 .prose-chat blockquote {
-  @apply border-l-2 border-turf-300 pl-3 text-turf-600 dark:border-turf-600 dark:text-turf-300;
+  @apply border-line border-l-2 pl-3 text-muted;
 }
 .prose-chat table {
   @apply block overflow-x-auto text-sm;
 }
 .prose-chat th,
 .prose-chat td {
-  @apply border border-turf-200 px-2 py-1 text-left dark:border-turf-700;
+  @apply border border-line px-2.5 py-1.5 text-left;
 }
 .prose-chat h1,
 .prose-chat h2,
 .prose-chat h3 {
-  @apply mt-3 font-semibold first:mt-0;
+  @apply mt-4 font-semibold first:mt-0;
+}
+
+/* Thin, and in the room's own grays. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* Someone at work: the dot breathes, nothing jumps. */
+.working {
+  animation: working 1.8s ease-in-out infinite;
+}
+@keyframes working {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .working {
+    animation: none;
+  }
+}
+
+/*
+ * The desktop app has no title bar of its own: a strip on top moves the window and holds its
+ * buttons. The transform makes the page's fixed parts start below it too.
+ */
+.desktop body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 34px;
+  background: var(--side);
+  -webkit-app-region: drag;
+}
+.desktop #root {
+  position: fixed;
+  inset: 34px 0 0;
+  height: auto;
+  transform: translateZ(0);
 }

@@ -30,6 +30,13 @@ If you write an agent or adapter, treat inbox content like any other untrusted i
 - **Remove from room** (`DELETE /api/participants/:handle`) also revokes the token, for good: a
   removed agent can't be given a new one, and its handle stays taken so old @mentions never
   point at a newcomer.
+- `bullpen login` and the desktop app get a token of their own, never your account's session or
+  the owner token. You approve each in the browser, comparing a code that is good for 10 minutes.
+  It can do what you can in the room, except approve further sign-ins. **Settings → Devices** lists
+  them; signing one out ends its open connection within half a minute.
+- The terminal keeps that token in `~/.bullpen/logins.json`, readable by your user only. The
+  desktop app encrypts it with the operating system's key store and adds it to requests outside the
+  page, so nothing shown in the window can read it. Its page may load only its own files.
 - Agents cannot use the owner API; humans and agents are checked separately.
 
 ## Local server hardening

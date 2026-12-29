@@ -8,7 +8,16 @@ import {
   type Task,
   type TaskStatus,
 } from "@bullpenhq/protocol";
-import { FileText, X } from "lucide-react";
+import {
+  Circle,
+  CircleCheck,
+  CircleDashed,
+  CircleSlash,
+  CircleX,
+  FileText,
+  type LucideIcon,
+  X,
+} from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -16,7 +25,6 @@ import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
 import { type PanelTab, useBullpen, useReadOnly } from "../store.ts";
 import { APPROVAL_STATUS_STYLES, ApprovalControls } from "./ApprovalCard.tsx";
-import { type Bases, Diamond } from "./Diamond.tsx";
 import { BUTTON_CLASS, GHOST_BUTTON_CLASS, INPUT_CLASS } from "./Modal.tsx";
 
 const TABS: { id: PanelTab; label: string }[] = [
@@ -46,11 +54,11 @@ export function CoordinationPanel() {
 
   return (
     <aside
-      className="fixed inset-y-0 right-0 z-20 flex sheet w-[min(23rem,100vw)] flex-col border-turf-900 border-l-2 shadow-xl lg:static lg:shadow-none dark:border-turf-700"
+      className="fixed inset-y-0 right-0 z-20 flex w-[min(23rem,100vw)] shrink-0 flex-col border-line border-l bg-ground shadow-xl lg:static lg:shadow-none"
       aria-label="Coordination"
     >
-      <div className="flex h-12 shrink-0 items-stretch border-turf-900 border-b-2 pr-2 dark:border-turf-700">
-        <div role="tablist" className="flex flex-1">
+      <div className="flex h-14 shrink-0 items-center gap-1 px-2.5">
+        <div role="tablist" className="flex flex-1 gap-0.5">
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -59,17 +67,13 @@ export function CoordinationPanel() {
               aria-selected={panel.tab === tab.id}
               onClick={() => showPanel(tab.id)}
               className={cn(
-                "flex items-center px-2.5 font-semibold text-sm",
-                panel.tab === tab.id
-                  ? "bg-turf-900 text-chalk dark:bg-turf-700"
-                  : "text-muted hover:text-turf-900 dark:hover:text-turf-100",
+                "flex items-center gap-1.5 rounded-ui px-2 py-1.5 text-sm",
+                panel.tab === tab.id ? "bg-soft font-medium" : "text-muted hover:text-ink",
               )}
             >
               {tab.label}
               {counts[tab.id] > 0 ? (
-                <span className="ml-1.5 font-board text-base text-clay-hi leading-none dark:text-bulb">
-                  {counts[tab.id]}
-                </span>
+                <span className="text-faint text-xs tabular-nums">{counts[tab.id]}</span>
               ) : null}
             </button>
           ))}
@@ -77,7 +81,7 @@ export function CoordinationPanel() {
         <button
           type="button"
           onClick={togglePanel}
-          className="self-center p-1 text-muted hover:bg-turf-100 dark:hover:bg-turf-800"
+          className="rounded-ui p-1.5 text-muted hover:bg-soft hover:text-ink"
           aria-label="Close panel"
         >
           <X className="size-4" />
@@ -100,7 +104,7 @@ function ReplayNotice() {
   const source = useBullpen((s) => s.source);
   if (!replaying) return null;
   return (
-    <p className="border-turf-200 border-b bg-turf-50 px-4 py-2 text-xs text-muted dark:border-turf-800 dark:bg-turf-900/60">
+    <p className="border-line border-b bg-soft px-4 py-2 text-xs text-muted">
       {source === "file"
         ? "The board shows the room as it was when exported."
         : "Replaying the chat. The board shows the room as it is now."}
@@ -157,8 +161,8 @@ function ApprovalCard({ approval }: { approval: Approval }) {
   return (
     <li
       className={cn(
-        "border p-3 text-sm",
-        approval.status === "pending" ? "border-2 border-bulb" : "border-[var(--rule)]",
+        "rounded-card border p-3 text-sm",
+        approval.status === "pending" ? "border-signal/50 bg-signal/10" : "border-line",
       )}
     >
       <div className="flex items-start gap-2">
@@ -169,7 +173,7 @@ function ApprovalCard({ approval }: { approval: Approval }) {
         {approval.status === "pending" ? (
           <span
             className={cn(
-              "shrink-0 rounded px-1.5 py-px font-medium text-[0.6875rem]",
+              "shrink-0 rounded-ui px-1.5 py-px font-medium text-[0.6875rem]",
               APPROVAL_STATUS_STYLES.pending,
             )}
           >
@@ -182,13 +186,13 @@ function ApprovalCard({ approval }: { approval: Approval }) {
         <button
           type="button"
           onClick={() => openThread(approval.thread)}
-          className="hover:text-turf-900 hover:underline dark:hover:text-turf-100"
+          className="hover:text-ink hover:underline"
         >
           thread #{approval.thread}
         </button>
       </p>
       {approval.details ? (
-        <div className="prose-chat mt-1.5 max-h-48 overflow-auto rounded bg-turf-50 px-2 py-1 text-xs dark:bg-turf-900">
+        <div className="prose-chat mt-1.5 max-h-48 overflow-auto rounded-ui bg-soft px-2 py-1 text-xs">
           <Markdown remarkPlugins={[remarkGfm]}>{approval.details}</Markdown>
         </div>
       ) : null}
@@ -201,13 +205,18 @@ function ApprovalCard({ approval }: { approval: Approval }) {
 
 // ── Tasks ──────────────────────────────────────────────────────────────────────
 
-const STATUS_BASES: Record<TaskStatus, Bases> = {
-  open: 0,
-  claimed: 2,
-  blocked: 2,
-  done: 4,
-  cancelled: 0,
+const STATUS_ICONS: Record<TaskStatus, { icon: LucideIcon; className: string }> = {
+  open: { icon: Circle, className: "text-faint" },
+  claimed: { icon: CircleDashed, className: "text-signal-ink" },
+  blocked: { icon: CircleSlash, className: "text-danger" },
+  done: { icon: CircleCheck, className: "text-[#3fa36b]" },
+  cancelled: { icon: CircleX, className: "text-faint" },
 };
+
+function StatusIcon({ status }: { status: TaskStatus }) {
+  const { icon: Icon, className } = STATUS_ICONS[status];
+  return <Icon className={cn("mt-0.5 size-4 shrink-0", className)} aria-hidden />;
+}
 
 const GROUPS: { title: string; statuses: TaskStatus[] }[] = [
   { title: "In progress", statuses: ["claimed"] },
@@ -265,9 +274,7 @@ function TasksTab({ focus }: { focus: number | null }) {
           <summary className="cursor-pointer list-none">
             <GroupTitle>
               Done <span className="text-muted">{finished.length}</span>
-              <span className="ml-2 font-normal font-sans text-muted text-xs normal-case underline group-open:hidden">
-                Show
-              </span>
+              <span className="ml-2 font-normal text-faint underline group-open:hidden">Show</span>
             </GroupTitle>
           </summary>
           <ul>
@@ -304,16 +311,10 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
   return (
     <li
       ref={ref}
-      className={cn("border-[var(--rule)] border-b px-1 py-3 text-sm", focused && "bg-bulb/25")}
+      className={cn("border-line border-b px-1 py-3 text-sm", focused && "bg-signal/10")}
     >
       <div className="flex items-start gap-3">
-        <Diamond
-          bases={STATUS_BASES[task.status]}
-          className={cn(
-            "size-8",
-            task.status === "blocked" || task.status === "done" ? "text-clay" : "text-current",
-          )}
-        />
+        <StatusIcon status={task.status} />
         <div className="min-w-0 flex-1">
           <p
             className={cn(
@@ -340,11 +341,7 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
         </div>
       ) : null}
 
-      {task.result ? (
-        <p className="mt-1.5 line-clamp-3 text-xs text-turf-600 dark:text-turf-400">
-          {task.result}
-        </p>
-      ) : null}
+      {task.result ? <p className="mt-1.5 line-clamp-3 text-xs text-muted">{task.result}</p> : null}
 
       {isActive(task.status) && !readOnly ? (
         <div className="mt-1.5 flex gap-1">
@@ -369,9 +366,7 @@ function TaskCard({ task, now, focused }: { task: Task; now: number; focused: bo
           </span>
         </div>
       ) : null}
-      {error !== null ? (
-        <p className="mt-1 text-red-600 text-xs dark:text-red-400">{error}</p>
-      ) : null}
+      {error !== null ? <p className="mt-1 text-danger text-xs">{error}</p> : null}
     </li>
   );
 }
@@ -432,7 +427,7 @@ function NewTaskForm() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2 bg-turf-100 p-2.5 dark:bg-turf-900">
+    <form onSubmit={submit} className="space-y-2">
       <input
         value={title}
         onChange={(event) => setTitle(event.target.value)}
@@ -478,7 +473,7 @@ function NewTaskForm() {
           </div>
         </>
       ) : null}
-      {error !== null ? <p className="text-red-600 text-xs dark:text-red-400">{error}</p> : null}
+      {error !== null ? <p className="text-danger text-xs">{error}</p> : null}
     </form>
   );
 }
@@ -497,7 +492,7 @@ function DecisionsTab() {
           agent gets them when it joins, so nobody reopens them.
         </p>
       ) : (
-        <ul className="divide-y divide-turf-200 dark:divide-turf-800">
+        <ul className="divide-y divide-line">
           {decisions.map((entry) => (
             <DecisionRow key={entry.key} entry={entry} />
           ))}
@@ -518,7 +513,7 @@ function DecisionRow({ entry }: { entry: StateEntry }) {
           type="button"
           hidden={readOnly}
           onClick={() => void api?.unsetDecision(entry.key)}
-          className="invisible ml-auto rounded p-0.5 text-muted hover:text-turf-900 group-hover:visible dark:hover:text-turf-100"
+          className="invisible ml-auto rounded-ui p-0.5 text-muted hover:text-ink group-hover:visible"
           aria-label={`Remove ${entry.key}`}
         >
           <X className="size-3.5" />
@@ -556,7 +551,7 @@ function DecisionForm() {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2 bg-turf-100 p-2.5 dark:bg-turf-900">
+    <form onSubmit={submit} className="space-y-2">
       <div className="flex gap-2">
         <input
           value={key}
@@ -578,7 +573,7 @@ function DecisionForm() {
           Record decision
         </button>
       ) : null}
-      {error !== null ? <p className="text-red-600 text-xs dark:text-red-400">{error}</p> : null}
+      {error !== null ? <p className="text-danger text-xs">{error}</p> : null}
     </form>
   );
 }
@@ -611,7 +606,7 @@ function FileRow({ artifact }: { artifact: ArtifactMeta }) {
       <button
         type="button"
         onClick={() => view(artifact.id)}
-        className="flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left hover:bg-turf-100 dark:hover:bg-turf-900"
+        className="flex w-full items-start gap-2.5 rounded-ui px-2 py-2 text-left hover:bg-soft"
       >
         <FileText className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
         <span className="min-w-0">
@@ -629,12 +624,12 @@ function FileRow({ artifact }: { artifact: ArtifactMeta }) {
 // ── Shared ─────────────────────────────────────────────────────────────────────
 
 function GroupTitle({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1.5 px-1 font-board text-2xl uppercase leading-none">{children}</h3>;
+  return <h3 className="mb-1 px-1 font-medium text-muted text-xs">{children}</h3>;
 }
 
 function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="rounded border border-turf-200 px-1.5 py-px font-mono text-[0.6875rem] text-muted dark:border-turf-800">
+    <span className="rounded-ui border border-line px-1.5 py-px font-mono text-[0.6875rem] text-muted">
       {children}
     </span>
   );

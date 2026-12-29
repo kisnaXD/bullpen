@@ -127,7 +127,7 @@ function SearchBody() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 border-turf-200 border-b px-5 py-2.5 dark:border-turf-800">
+      <div className="flex items-center gap-2 border-line border-b px-5 py-2.5">
         <Search className="size-4 shrink-0 text-muted" aria-hidden />
         <input
           data-autofocus
@@ -136,13 +136,13 @@ function SearchBody() {
           onKeyDown={onKeyDown}
           placeholder="Search messages and files"
           aria-label="Search query"
-          className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-turf-400"
+          className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-faint"
         />
         {busy ? <LoaderCircle className="size-4 animate-spin text-muted" aria-hidden /> : null}
       </div>
       <div ref={listRef} className="max-h-[55vh] overflow-y-auto py-1">
         {error !== null ? (
-          <p className="px-5 py-4 text-red-600 text-sm">{error}</p>
+          <p className="px-5 py-4 text-danger text-sm">{error}</p>
         ) : results === null ? (
           <p className="px-5 py-4 text-sm text-muted">{SEARCH_SYNTAX}</p>
         ) : hits.length === 0 ? (
@@ -179,7 +179,7 @@ function SearchBody() {
                     {hit.kind !== "chat" ? (
                       <span
                         className={cn(
-                          "rounded px-1.5 py-px font-medium text-[10px] uppercase tracking-wide",
+                          "rounded-ui px-1.5 py-px font-medium text-[10px]",
                           KIND_STYLES[hit.kind],
                         )}
                       >
@@ -205,7 +205,7 @@ function SearchBody() {
                 onHover={setSelected}
                 onChoose={() => choose({ type: "artifact", hit })}
                 icon={
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-turf-100 text-muted dark:bg-turf-800">
+                  <span className="flex size-7 items-center justify-center rounded-ui bg-soft text-muted">
                     <FileText className="size-4" aria-hidden />
                   </span>
                 }
@@ -224,7 +224,7 @@ function SearchBody() {
           </>
         )}
       </div>
-      <p className="border-turf-200 border-t px-5 py-2 text-[11px] text-muted dark:border-turf-800">
+      <p className="border-line border-t px-5 py-2 text-[11px] text-muted">
         ↑↓ to move · Enter to open · Esc to close
       </p>
     </div>
@@ -233,7 +233,7 @@ function SearchBody() {
 
 function SectionTitle({ children, more }: { children: string; more: boolean }) {
   return (
-    <h3 className="flex items-baseline gap-2 px-5 pt-2 pb-1 font-semibold text-[11px] text-muted uppercase tracking-wide">
+    <h3 className="flex items-baseline gap-2 px-5 pt-2 pb-1 font-semibold text-[11px] text-muted">
       {children}
       {more ? (
         <span className="font-normal normal-case tracking-normal">
@@ -261,21 +261,18 @@ function HitRow({ index, active, onHover, onChoose, icon, title, snippet }: HitR
       data-hit={index}
       onClick={onChoose}
       onMouseMove={() => onHover(index)}
-      className={cn(
-        "flex w-full gap-3 px-5 py-2 text-left",
-        active && "bg-turf-100 dark:bg-turf-800/70",
-      )}
+      className={cn("flex w-full gap-3 px-5 py-2 text-left", active && "bg-soft")}
     >
       <span className="mt-0.5">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 text-sm">{title}</span>
-        <span className="mt-0.5 line-clamp-2 block text-sm text-turf-600 dark:text-turf-400">
+        <span className="mt-0.5 line-clamp-2 block text-sm text-muted">
           {snippetParts(snippet).map((part, i) =>
             part.match ? (
               <mark
                 // biome-ignore lint/suspicious/noArrayIndexKey: parts never reorder.
                 key={i}
-                className="rounded-sm bg-amber-200/80 px-px text-turf-900 dark:bg-amber-500/30 dark:text-amber-100"
+                className="rounded-sm bg-amber-200/80 px-px text-ink"
               >
                 {part.text}
               </mark>

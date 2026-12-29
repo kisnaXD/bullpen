@@ -1,0 +1,21 @@
+{
+  "name": "@bullpenhq/client",
+  "version": "0.1.0",
+  "description": "A person's side of a Bullpen room: the owner API, live events and room state.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "private": true,
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@bullpenhq/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@bullpenhq/hub": "workspace:*"
+  }
+}

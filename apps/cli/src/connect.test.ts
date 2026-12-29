@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { ListenAgent } from "@bullpenhq/runner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agentsPath, readAgents, writeAgents } from "./agents-file.ts";
-import { installAutostart, removeAutostart, temporaryInstall } from "./autostart.ts";
+import { installAutostart, listenProgram, removeAutostart } from "./autostart.ts";
 import {
   agentsCommand,
   type ConnectContext,
@@ -198,24 +198,23 @@ describe("bullpen listen", () => {
 });
 
 describe("auto-start", () => {
-  const program = { node: "C:\\Program Files\\node.exe", main: "C:\\npm\\main.js" };
-
   it("registers a windowless program for this user on Windows", () => {
     const exec = vi.fn();
-    installAutostart({ ...program, platform: "win32", exec });
+    const node = ["conhost.exe", "--headless", "C:\\Program Files\\node.exe"];
+    installAutostart({ program: [...node, "C:\\npm\\main.js", "listen"], platform: "win32", exec });
     const [file, args] = exec.mock.calls[0] ?? [];
     expect(file).toBe("reg.exe");
     expect(args).toContain(
       'conhost.exe --headless "C:\\Program Files\\node.exe" "C:\\npm\\main.js" listen',
     );
-    expect(() =>
-      installAutostart({ ...program, main: "x".repeat(260), platform: "win32", exec }),
-    ).toThrow("too long");
+    expect(() => installAutostart({ program: ["x".repeat(261)], platform: "win32", exec })).toThrow(
+      "too long",
+    );
   });
 
   it("writes and removes the login files on macOS and Linux", () => {
     const options = { platform: "darwin", home, path: "/a&b", exec: vi.fn() } as const;
-    installAutostart({ node: "/bin/node", main: "/lib/main.js", ...options });
+    installAutostart({ program: ["/bin/node", "/lib/main.js", "listen"], ...options });
     const plist = join(home, "Library", "LaunchAgents", "com.bullpenhq.listen.plist");
     expect(readFileSync(plist, "utf8")).toContain("<string>/a&amp;b</string>");
     removeAutostart(options);
@@ -223,17 +222,22 @@ describe("auto-start", () => {
 
     const exec = vi.fn();
     const linux = { platform: "linux", home, path: "/usr/bin", exec } as const;
-    installAutostart({ node: "/my node", main: "/50%/$x/main.js", ...linux });
+    installAutostart({ program: ["/my node", "/50%/$x/main.js", "listen"], ...linux });
     const unit = readFileSync(join(home, ".config", "systemd", "user", "bullpen.service"), "utf8");
-    expect(unit).toContain('ExecStart="/my node" "/50%%/$$x/main.js" listen');
+    expect(unit).toContain('ExecStart="/my node" "/50%%/$$x/main.js" "listen"');
     expect(exec).toHaveBeenLastCalledWith("systemctl", ["--user", "enable", "bullpen.service"]);
   });
 
   it("knows installs that won't last", () => {
-    expect(temporaryInstall("/home/a/.npm/_npx/12/node_modules/bullpenhq/dist/main.js")).toContain(
-      "npx",
-    );
-    expect(temporaryInstall("/repo/apps/cli/src/main.ts")).toContain("development");
-    expect(temporaryInstall("/usr/lib/node_modules/bullpenhq/dist/main.js")).toBeNull();
+    const npx = "/home/a/.npm/_npx/12/node_modules/bullpenhq/dist/main.js";
+    expect(() => listenProgram(npx)).toThrow("npx");
+    expect(() => listenProgram("/repo/apps/cli/src/main.ts")).toThrow("development");
+    const main = "/usr/lib/node_modules/bullpenhq/dist/main.js";
+    expect(listenProgram(main).slice(-3)).toEqual([process.execPath, main, "listen"]);
+  });
+
+  it("starts the desktop app instead when that is what is installed", () => {
+    expect(listenProgram("/app/main.js", "/apps/Bullpen")).toEqual(["/apps/Bullpen", "--listen"]);
+    expect(() => listenProgram("/app/main.js", "")).toThrow("development");
   });
 });

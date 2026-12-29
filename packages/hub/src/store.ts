@@ -16,6 +16,7 @@ import { ApprovalStore } from "./approvals.ts";
 import { ArtifactStore } from "./artifacts.ts";
 import type { EventBus } from "./bus.ts";
 import { DecisionStore } from "./decisions.ts";
+import { DeviceStore } from "./devices.ts";
 import { HubError } from "./errors.ts";
 import { insertMessage, toMessage } from "./messages.ts";
 import { SearchStore } from "./search.ts";
@@ -23,7 +24,7 @@ import { TaskStore } from "./tasks.ts";
 import { generateToken, hashToken } from "./tokens.ts";
 import { UsageStore } from "./usage.ts";
 
-const { messages, participants, rooms } = schema;
+const { devices, messages, participants, rooms } = schema;
 
 /** How many messages one inbox read examines at most before it stops scanning. */
 /** The handle of the person whose account a room belongs to. */
@@ -39,6 +40,8 @@ export interface Room {
 export interface Identity {
   roomId: string;
   participant: Participant;
+  /** The signed-in terminal or desktop app this came from, if any. */
+  device?: string;
 }
 
 export interface NewParticipant {
@@ -59,6 +62,7 @@ export class RoomStore {
   readonly usage: UsageStore;
   readonly approvals: ApprovalStore;
   readonly search: SearchStore;
+  readonly devices: DeviceStore;
 
   constructor(
     private readonly db: Database,
@@ -70,6 +74,7 @@ export class RoomStore {
     this.usage = new UsageStore(db, bus);
     this.approvals = new ApprovalStore(db, bus);
     this.search = new SearchStore(db);
+    this.devices = new DeviceStore(db);
   }
 
   async ensureRoom(id: string, name: string): Promise<Room> {
@@ -231,7 +236,18 @@ export class RoomStore {
       .select()
       .from(participants)
       .where(eq(participants.tokenHash, hashToken(token)));
-    return row === undefined ? null : { roomId: row.roomId, participant: toParticipant(row) };
+    if (row !== undefined) return { roomId: row.roomId, participant: toParticipant(row) };
+    const [signedIn] = await this.db
+      .select({ device: devices.id, participant: participants })
+      .from(devices)
+      .innerJoin(
+        participants,
+        and(eq(participants.roomId, devices.roomId), eq(participants.handle, devices.handle)),
+      )
+      .where(eq(devices.tokenHash, hashToken(token)));
+    if (signedIn === undefined) return null;
+    const { device, participant } = signedIn;
+    return { roomId: participant.roomId, participant: toParticipant(participant), device };
   }
 
   /** The owner of an account's room. The room is created the first time the account signs in. */

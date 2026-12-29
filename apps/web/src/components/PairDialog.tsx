@@ -1,14 +1,14 @@
-import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
-import { CircleCheck, LoaderCircle } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
 import {
-  forgetPairing,
   PAIRING_APPS,
   type PairingApp,
   type PairingRequest,
-  pendingPairing,
   suggestAgent,
-} from "../lib/pair.ts";
+} from "@bullpenhq/client";
+import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
+import { CircleCheck, LoaderCircle } from "lucide-react";
+import { type FormEvent, useEffect, useState } from "react";
+import { desktop } from "../lib/desktop.ts";
+import { forgetCode, PAIRING_OFFERED, pendingCode } from "../lib/pair.ts";
 import { useBullpen, useReadOnly } from "../store.ts";
 import { BUTTON_CLASS, INPUT_CLASS, Modal } from "./Modal.tsx";
 
@@ -22,10 +22,19 @@ interface Row {
 
 /** Asks whether the computer that ran `bullpen connect` may add its agents to this room. */
 export function PairDialog() {
+  const [code, setCode] = useState(() => pendingCode("pair"));
+  useEffect(() => {
+    const onOffer = () => setCode(pendingCode("pair"));
+    window.addEventListener(PAIRING_OFFERED, onOffer);
+    return () => window.removeEventListener(PAIRING_OFFERED, onOffer);
+  }, []);
+  return code === null ? null : <Pairing key={code} code={code} onClose={() => setCode(null)} />;
+}
+
+function Pairing({ code, onClose }: { code: string; onClose: () => void }) {
   const api = useBullpen((s) => s.api);
   const participants = useBullpen((s) => s.participants);
   const readOnly = useReadOnly();
-  const [code, setCode] = useState(pendingPairing);
   const [request, setRequest] = useState<PairingRequest | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +42,7 @@ export function PairDialog() {
   const [connected, setConnected] = useState<string[] | null>(null);
 
   useEffect(() => {
-    if (code === null || api === null || readOnly) return;
+    if (api === null || readOnly) return;
     let current = true;
     api.pairing(code).then(
       (found) => {
@@ -57,11 +66,11 @@ export function PairDialog() {
     };
   }, [code, api, readOnly]);
 
-  if (code === null || api === null || readOnly) return null;
+  if (api === null || readOnly) return null;
 
   const close = () => {
-    forgetPairing();
-    setCode(null);
+    forgetCode("pair");
+    onClose();
   };
   const change = (app: PairingApp, patch: Partial<Row>) =>
     setRows((all) => all.map((row) => (row.app === app ? { ...row, ...patch } : row)));
@@ -80,8 +89,8 @@ export function PairDialog() {
           access: edit ? "edit" : "ask",
         })),
       );
-      forgetPairing();
-      if (agents.length === 0) setCode(null);
+      forgetCode("pair");
+      if (agents.length === 0) onClose();
       else setConnected(agents.map((agent) => agent.handle));
     } catch (cause) {
       setError(messageOf(cause));
@@ -102,14 +111,14 @@ export function PairDialog() {
   return (
     <Modal open onClose={close} title="Connect a computer">
       {connected !== null ? (
-        <div className="space-y-4 px-5 py-5 text-sm">
+        <div className="space-y-4 px-5 pb-5 text-sm">
           <p className="flex items-center gap-2 font-medium">
-            <CircleCheck className="size-5 text-clay dark:text-bulb" aria-hidden />
+            <CircleCheck className="size-5 text-[#3fa36b]" aria-hidden />
             {connected.map((handle) => `@${handle}`).join(", ")} will be on call in a moment.
           </p>
-          <p className="text-turf-600 dark:text-turf-400">
-            Mention one in the chat to give it something to do. The terminal shows when the setup is
-            finished.
+          <p className="text-muted">
+            Mention one in the chat to give it something to do.
+            {desktop === undefined ? " The terminal shows when the setup is finished." : ""}
           </p>
           <div className="flex justify-end">
             <button type="button" onClick={close} className={BUTTON_CLASS}>
@@ -126,15 +135,16 @@ export function PairDialog() {
           )}
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4 px-5 py-4 text-sm">
+        <form onSubmit={submit} className="space-y-4 px-5 pb-5 text-sm">
           <p>
             <strong>{request.computer}</strong> wants to keep its coding agents on call for this
             room, working in{" "}
-            <code className="break-all rounded bg-turf-100 px-1 font-mono text-xs dark:bg-turf-800">
+            <code className="break-all rounded-ui bg-soft px-1 font-mono text-xs">
               {request.folder}
             </code>
           </p>
-          <div className="rounded-lg bg-turf-100 px-4 py-3 text-center dark:bg-turf-900">
+          {/* Started by the button in this window, there is no terminal to compare it with. */}
+          <div className="rounded-ui bg-soft px-4 py-3 text-center" hidden={desktop !== undefined}>
             <p className="font-mono font-semibold text-xl tracking-widest">{code.toUpperCase()}</p>
             <p className="mt-1 text-xs text-muted">
               Approve only if you just ran <code className="font-mono">bullpen connect</code> and
@@ -152,7 +162,7 @@ export function PairDialog() {
             ))}
           </ul>
           {error !== null ? (
-            <p role="alert" className="text-red-600 dark:text-red-400">
+            <p role="alert" className="text-danger">
               {error}
             </p>
           ) : null}
@@ -161,7 +171,7 @@ export function PairDialog() {
               type="button"
               disabled={busy}
               onClick={() => void answer([])}
-              className="rounded-md px-3 py-1.5 font-medium text-turf-600 hover:bg-turf-100 dark:text-turf-400 dark:hover:bg-turf-800"
+              className="rounded-ui px-3 py-1.5 font-medium text-muted hover:bg-soft"
             >
               Don't allow
             </button>
@@ -179,7 +189,7 @@ function AgentRow(props: { row: Row; exists: boolean; onChange: (patch: Partial<
   const { row, exists, onChange } = props;
   const app = PAIRING_APPS[row.app];
   return (
-    <li className="rounded-lg border border-turf-200 px-3 py-2.5 dark:border-turf-800">
+    <li className="rounded-ui border border-line px-3 py-2.5">
       <div className="flex items-center gap-3">
         <label className="flex flex-1 items-center gap-2 font-medium">
           <input
@@ -215,7 +225,7 @@ function AgentRow(props: { row: Row; exists: boolean; onChange: (patch: Partial<
             </span>
           </label>
           {exists ? (
-            <p className="text-amber-700 text-xs dark:text-amber-400">
+            <p className="text-signal-ink text-xs">
               @{row.handle} is already in the room. It moves to this computer and stops working
               where it's connected now.
             </p>

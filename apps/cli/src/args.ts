@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { HOSTED_URL } from "@bullpenhq/client";
 import { clerkDomain } from "@bullpenhq/hub";
 import { HANDLE_PATTERN, HANDLE_RULES } from "@bullpenhq/protocol";
 import { type AgentCommand, findPreset, PRESETS, PROMPT_PLACEHOLDER } from "@bullpenhq/runner";
@@ -6,7 +7,10 @@ import { type AgentCommand, findPreset, PRESETS, PROMPT_PLACEHOLDER } from "@bul
 export const HELP = `Bullpen: agents from every vendor, on one team.
 
 Usage
-  bullpen up [options]     Start the hub and open the group chat
+  bullpen [options]        Open the group chat in this terminal
+  bullpen login            Sign in to a hosted room, for the chat here
+  bullpen logout           Sign out of it on this computer
+  bullpen up [options]     Start the hub and open the group chat in your browser
   bullpen connect [options] Connect this computer's Claude Code, Codex and Cursor, and keep
                            them on call in the background from then on
   bullpen agents           The agents connected on this computer
@@ -20,6 +24,11 @@ Usage
   bullpen doctor           Check the hub, the room and every agent set up on this machine
   bullpen --version        Print the version
   bullpen --help           Show this help
+
+Options for the chat, "login" and "logout"
+  --url <url>         The hosted room's address (default $BULLPEN_URL or
+                      ${HOSTED_URL})
+  --local             chat: the room on this computer; it is started if it isn't running
 
 Options for "up"
   --port <n>          Port to listen on (default 4317)
@@ -72,6 +81,10 @@ Examples
 export type Command =
   | { kind: "help" }
   | { kind: "version" }
+  /** `room` is undefined to continue where the last chat was, or to ask. */
+  | { kind: "chat"; room: string | undefined }
+  | { kind: "login"; url: string }
+  | { kind: "logout"; url: string }
   | {
       kind: "up";
       port: number | undefined;
@@ -115,6 +128,9 @@ export type Command =
 
 const DEFAULT_HUB_URL = "http://localhost:4317";
 
+/** `chat`'s `room` for the hub on this computer. */
+export const LOCAL_ROOM = "local";
+
 const HOST_PATTERN =
   /^(?=.{1,253}(?::|$))[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*(?::\d{1,5})?$/;
 
@@ -124,6 +140,9 @@ export class UsageError extends Error {}
 export class CliError extends Error {}
 
 const COMMANDS = [
+  "chat",
+  "login",
+  "logout",
   "up",
   "connect",
   "agents",
@@ -175,14 +194,14 @@ export function parseCommand(
       output: { type: "string", short: "o" },
       replace: { type: "boolean" },
       all: { type: "boolean" },
+      local: { type: "boolean" },
     },
   });
 
   if (values.help) return { kind: "help" };
   if (values.version) return { kind: "version" };
 
-  const [command, ...rest] = positionals;
-  if (command === undefined) return { kind: "help" };
+  const [command = "chat", ...rest] = positionals;
   if (!COMMANDS.some((known) => known === command)) {
     throw new UsageError(`Unknown command "${command}". Run bullpen --help.`);
   }
@@ -206,8 +225,20 @@ export function parseCommand(
     return { kind: "disconnect", handle: raw?.replace(/^@/, ""), all };
   }
   if (rest.length > 0) throw new UsageError(`Unexpected argument "${rest[0]}".`);
+  if (values.local && command !== "chat") throw new UsageError("--local is for the chat.");
   if (command === "run") return parseRun(values, passthrough, env);
   if (passthrough.length > 0) throw new UsageError(`"${command}" takes no arguments after --.`);
+  if (command === "chat") {
+    if (values.local && values.url !== undefined) {
+      throw new UsageError("--local and --url cannot be combined.");
+    }
+    if (values.local) return { kind: "chat", room: LOCAL_ROOM };
+    const given = values.url ?? env.BULLPEN_URL;
+    return { kind: "chat", room: given === undefined ? undefined : origin(given) };
+  }
+  if (command === "login" || command === "logout") {
+    return { kind: command, url: origin(values.url ?? env.BULLPEN_URL ?? HOSTED_URL) };
+  }
   if (command === "connect") {
     return {
       kind: "connect",
@@ -344,11 +375,18 @@ function parseRun(
   };
 }
 
+function origin(url: string): string {
+  return new URL(checkUrl(url)).origin;
+}
+
 function hubUrl(
   flag: string | undefined,
   env: Readonly<Record<string, string | undefined>>,
 ): string {
-  const url = flag ?? env.BULLPEN_URL ?? DEFAULT_HUB_URL;
+  return checkUrl(flag ?? env.BULLPEN_URL ?? DEFAULT_HUB_URL);
+}
+
+function checkUrl(url: string): string {
   if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) {
     throw new UsageError(`--url must be an http(s) URL, got "${url}".`);
   }

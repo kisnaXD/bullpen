@@ -24,10 +24,15 @@ packages/protocol: types, Zod schemas, inbox rule and wire format, shared by eve
 | `@bullpenhq/hub`         | `RoomStore` (all reads and writes), `EventBus`, `PresenceTracker`, MCP tools, HTTP app.     |
 | `@bullpenhq/web`         | The chat UI. Talks only to `/api`.                                                          |
 | `@bullpenhq/runner`      | `bullpen run`: waits on `/runner/wait` and starts an agent's CLI when it has work.          |
-| `bullpenhq` (`apps/cli`) | The published package: argument parsing, data directory, browser launch. Bundles the above. |
+| `@bullpenhq/client`      | A person's side of a room: the `/api` client, live events and room state. Used by every UI. |
+| `bullpenhq` (`apps/cli`) | The published package: commands, the terminal chat, data directory. Bundles the above.      |
+| `apps/desktop`           | The Electron app: the web UI in a window, with the published package inside it.             |
 
-Internal packages export TypeScript source directly. Only `apps/cli` is built, with tsup
-bundling the workspace packages into one file next to the built UI and SQL migrations.
+Internal packages export TypeScript source directly. `apps/cli` is built with tsup, which bundles
+the workspace packages into one file next to the built UI and SQL migrations. The desktop app
+installs that package into its own folder and runs it with Electron's Node: for the local hub, to
+connect agents and to keep them on call. Its window gets the UI from `bullpen://app`, whose
+`/api` requests the main process passes to the room's hub.
 
 ## Data flow
 

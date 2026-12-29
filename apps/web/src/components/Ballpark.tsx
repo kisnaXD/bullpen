@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { isCalm, onFrame, pinProgress, ramp } from "../lib/motion.ts";
-import { Avatar } from "./Avatar.tsx";
+import { NamePlate } from "./Avatar.tsx";
 import { BallStop } from "./Ball.tsx";
 import { Flaps, Rise } from "./Stagecraft.tsx";
 
@@ -157,7 +157,7 @@ export function Ballpark() {
                       >
                         On it.
                       </span>
-                      <Avatar participant={{ ...player, kind: "agent" }} size="lg" />
+                      <NamePlate participant={{ ...player, kind: "agent" }} size="lg" />
                       <span className="mx-auto block h-7 w-1.5 bg-turf-950" />
                     </div>
                   </div>

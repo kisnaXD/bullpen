@@ -1,0 +1,27 @@
+{
+  "name": "bullpen-desktop",
+  "productName": "Bullpen",
+  "version": "0.1.0",
+  "description": "Bullpen's desktop app: your agents' group chat in a window of its own.",
+  "license": "AGPL-3.0-only",
+  "author": "Bullpen",
+  "homepage": "https://github.com/kisnaXD/bullpen#readme",
+  "type": "module",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup && electron .",
+    "dist": "tsup && tsx scripts/stage-engine.ts && electron-builder --publish never",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@bullpenhq/client": "workspace:*",
+    "@types/cross-spawn": "6.0.6",
+    "cross-spawn": "8.0.0",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "tsup": "8.5.1",
+    "tsx": "4.23.16"
+  }
+}

@@ -35,19 +35,17 @@ export function Modal({ open, onClose, title, actions, className, children }: Mo
       ref={ref}
       onClose={onClose}
       className={cn(
-        "m-auto w-[min(36rem,calc(100vw-2rem))] sheet border-2 border-turf-900 p-0 shadow-2xl dark:border-turf-700",
+        "m-auto w-[min(34rem,calc(100vw-2rem))] rounded-card border border-line bg-raised p-0 text-ink shadow-2xl",
         className,
       )}
     >
-      <div className="steel flex items-center gap-2 px-5 py-3">
-        <h2 className="min-w-0 flex-1 truncate font-board text-3xl uppercase leading-none">
-          {title}
-        </h2>
+      <div className="flex items-center gap-2 py-4 pr-3.5 pl-5">
+        <h2 className="min-w-0 flex-1 truncate font-semibold text-lg">{title}</h2>
         {actions}
         <button
           type="button"
           onClick={onClose}
-          className="rounded p-1 text-turf-300 hover:bg-white/10 hover:text-chalk"
+          className="rounded-ui p-1.5 text-muted hover:bg-soft hover:text-ink"
           aria-label="Close"
         >
           <X className="size-4" />
@@ -59,10 +57,13 @@ export function Modal({ open, onClose, title, actions, className, children }: Mo
 }
 
 export const INPUT_CLASS =
-  "w-full rounded-md border border-turf-300 bg-paper px-2.5 py-1.5 text-sm outline-none placeholder:text-turf-400 focus:border-turf-500 focus:ring-2 focus:ring-turf-500/20 dark:border-turf-700 dark:bg-turf-900";
+  "w-full rounded-ui border border-line bg-ground px-3 py-2 text-sm outline-none placeholder:text-faint focus:border-faint";
 
 export const BUTTON_CLASS =
-  "rounded-md bg-turf-900 px-3 py-1.5 font-medium text-sm text-white hover:bg-turf-700 disabled:opacity-50 dark:bg-bulb dark:text-turf-950 dark:hover:bg-bulb-hi";
+  "rounded-ui bg-ink px-3.5 py-2 font-medium text-sm text-ground hover:opacity-85 disabled:opacity-40";
+
+export const QUIET_BUTTON_CLASS =
+  "rounded-ui border border-line px-3.5 py-2 font-medium text-sm hover:bg-soft disabled:opacity-40";
 
 export const GHOST_BUTTON_CLASS =
-  "rounded px-1.5 py-0.5 text-xs text-muted hover:bg-turf-200 hover:text-turf-900 dark:hover:bg-turf-800 dark:hover:text-turf-100";
+  "rounded-ui px-2 py-1 text-muted text-xs hover:bg-soft hover:text-ink";

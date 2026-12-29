@@ -4,13 +4,13 @@ import { type FormEvent, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { formatTime } from "../lib/identity.ts";
 import { useBullpen, useReadOnly } from "../store.ts";
-import { INPUT_CLASS } from "./Modal.tsx";
+import { BUTTON_CLASS, INPUT_CLASS, QUIET_BUTTON_CLASS } from "./Modal.tsx";
 
 export const APPROVAL_STATUS_STYLES: Record<ApprovalStatus, string> = {
-  pending: "bg-bulb text-turf-950",
-  approved: "bg-turf-800 text-chalk dark:bg-turf-600",
-  denied: "bg-clay text-white",
-  withdrawn: "bg-turf-100 text-muted dark:bg-turf-800 dark:text-turf-400",
+  pending: "bg-signal text-on-signal",
+  approved: "bg-soft text-ink",
+  denied: "bg-danger/10 text-danger",
+  withdrawn: "bg-soft text-muted",
 };
 
 /**
@@ -45,20 +45,20 @@ export function ApprovalControls({ approval }: { approval: Approval }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-1.5">
+    <form onSubmit={submit} className="space-y-2.5">
       <input
         value={note}
         onChange={(event) => setNote(event.target.value)}
         maxLength={2000}
         placeholder="Note for the agent (optional)"
         aria-label={`Note for approval:${approval.id}`}
-        className={cn(INPUT_CLASS, "py-1 text-xs")}
+        className={cn(INPUT_CLASS, "py-1.5")}
       />
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <button
           type="submit"
           disabled={busy !== null}
-          className="flex items-center gap-1 bg-turf-800 px-4 py-2 font-semibold text-chalk text-sm hover:bg-turf-700 disabled:opacity-50 dark:bg-bulb dark:text-turf-950 dark:hover:bg-bulb-hi"
+          className={cn(BUTTON_CLASS, "flex items-center gap-1.5")}
         >
           <Check className="size-3.5" aria-hidden /> Approve
         </button>
@@ -66,12 +66,12 @@ export function ApprovalControls({ approval }: { approval: Approval }) {
           type="button"
           disabled={busy !== null}
           onClick={() => void answer("deny")}
-          className="flex items-center gap-1 border-2 border-turf-800 px-4 py-1.5 font-semibold text-sm hover:border-clay hover:text-clay disabled:opacity-50 dark:border-turf-500 dark:hover:border-clay-hi dark:hover:text-clay-hi"
+          className={cn(QUIET_BUTTON_CLASS, "flex items-center gap-1.5")}
         >
           <X className="size-3.5" aria-hidden /> Deny
         </button>
       </div>
-      {error !== null ? <p className="text-red-600 text-xs dark:text-red-400">{error}</p> : null}
+      {error !== null ? <p className="text-danger text-xs">{error}</p> : null}
     </form>
   );
 }
@@ -87,7 +87,7 @@ function ApprovalOutcome({ approval }: { approval: Approval }) {
     <p className="text-xs text-muted">
       <span
         className={cn(
-          "mr-1.5 rounded px-1.5 py-px font-medium",
+          "mr-1.5 rounded-ui px-1.5 py-px font-medium",
           APPROVAL_STATUS_STYLES[approval.status],
         )}
       >
@@ -96,7 +96,7 @@ function ApprovalOutcome({ approval }: { approval: Approval }) {
       {who}
       {approval.decidedAt !== null ? ` · ${formatTime(approval.decidedAt)}` : ""}
       {approval.note !== null ? (
-        <span className="mt-0.5 block text-turf-600 dark:text-turf-400">“{approval.note}”</span>
+        <span className="mt-0.5 block text-muted">“{approval.note}”</span>
       ) : null}
     </p>
   );
@@ -110,8 +110,8 @@ export function ApprovalInline({ id }: { id: number }) {
   return (
     <div
       className={cn(
-        "mt-2.5 max-w-md border-2 p-3",
-        approval.status === "pending" ? "border-bulb bg-bulb/15" : "border-[var(--rule)]",
+        "mt-3 max-w-lg rounded-card border p-3.5",
+        approval.status === "pending" ? "border-signal/50 bg-signal/10" : "border-line",
       )}
     >
       {approval.status === "pending" && !readOnly ? (

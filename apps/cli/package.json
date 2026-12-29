@@ -44,15 +44,21 @@
     "cross-spawn": "8.0.0",
     "drizzle-orm": "0.45.4",
     "hono": "5.0.6",
+    "ink": "8.0.0",
     "jose": "6.3.1",
+    "marked": "18.4.5",
+    "react": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@bullpenhq/client": "workspace:*",
     "@bullpenhq/db": "workspace:*",
     "@bullpenhq/hub": "workspace:*",
     "@bullpenhq/protocol": "workspace:*",
     "@bullpenhq/runner": "workspace:*",
     "@bullpenhq/web": "workspace:*",
+    "@types/react": "19.3.4",
+    "ink-testing-library": "4.0.0",
     "tsup": "8.5.1",
     "tsx": "4.23.16"
   }

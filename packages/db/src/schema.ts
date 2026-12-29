@@ -3,6 +3,7 @@ import {
   type AnyPgColumn as AnyColumn,
   boolean,
   date,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -57,6 +58,32 @@ export const participants = pgTable(
       .defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.roomId, table.handle] })],
+);
+
+/**
+ * Terminals and desktop apps a person signed in on. Each has a token of its own that acts as
+ * that person until it is signed out.
+ */
+export const devices = pgTable(
+  "devices",
+  {
+    id: text("id").primaryKey(),
+    roomId: text("room_id").notNull(),
+    handle: text("handle").notNull(),
+    /** What the person sees in the list: the computer's name. */
+    name: text("name").notNull(),
+    app: text("app", { enum: ["terminal", "desktop"] }).notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.roomId, table.handle],
+      foreignColumns: [participants.roomId, participants.handle],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const messages = pgTable(
